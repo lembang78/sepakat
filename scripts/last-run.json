@@ -1,0 +1,84 @@
+{
+  "chainId": 97,
+  "deployer": "0x78622fe7916F74001cd4F5580041eFdCE65FcfE8",
+  "seller": "0x8A66fF5b11222761a5F50B3622fdc1510AAdc81f",
+  "buyer": "0x5096dAbc9Df560ecFD8F084Cd338192adD159965",
+  "txs": {
+    "fund_seller": {
+      "hash": "0x346351f4022e23d5e0185dbac17b134f41a48b9a5ddd9501a1dc3d0b58a2a340",
+      "gasUsed": "21000"
+    },
+    "fund_buyer": {
+      "hash": "0x686204a3f5c8c142ce437531e5e306c7cddc72b311a92a28032a5dbd9f68f3e6",
+      "gasUsed": "21000"
+    },
+    "deploy": {
+      "hash": "0xdca1fcd8507efac3c2be394d2adc397765aa259040cc34f76960d566627a4e34",
+      "gasUsed": "1681205",
+      "block": "149236933"
+    },
+    "buyer_mint_usdcmock": {
+      "hash": "0x70e262ea5470b9260dde1d2854e09151d72bdfb1365271b5ecadadc2e1c99618",
+      "gasUsed": "52575",
+      "block": "149236943"
+    },
+    "buyer_approve_wrapper": {
+      "hash": "0x3bc35e86ffc54f5c65edd5a26955fd309474fe4601099d441d133d9217fd172b",
+      "gasUsed": "46892",
+      "block": "149236945"
+    },
+    "buyer_wrap_cusdc": {
+      "hash": "0x3360a77e1eb042c91b563602fb7946983683e57f90e29ee953b95d087cd47ed1",
+      "gasUsed": "374961",
+      "block": "149236947"
+    },
+    "create_negotiation": {
+      "hash": "0xa84ece21b1278fc8ff274790c578f347504dbd5b7fca5384515a22a3397f6cf7",
+      "gasUsed": "137479",
+      "block": "149236949"
+    },
+    "commit_seller_min": {
+      "hash": "0x00b9d4ffc3c904146014b1a62b85f675f25aaea74c31b749f416c3d5fff5363a",
+      "gasUsed": "320522",
+      "block": "149237120"
+    },
+    "buyer_set_operator": {
+      "hash": "0x7692ea979a6ad7a7ee79c8fe46ce2a5c9b81e14d197a251d3c282cf7e05e7b22",
+      "gasUsed": "51210",
+      "block": "149237122"
+    },
+    "commit_buyer_max_escrow": {
+      "hash": "0x1ec0c4e1680773fdd60c1b1613be6a98b2a51ca096c714220a55975ce49d6d96",
+      "gasUsed": "707606",
+      "block": "149237124"
+    },
+    "resolve": {
+      "hash": "0xf2871a416d2163524401060079085b338acb28aa09c928c4f458ba5c467b7195",
+      "gasUsed": "1057503",
+      "block": "149237126"
+    }
+  },
+  "contract": "0xbce31944fa0b262fbc70eb7deba21b6dfe48b8d6",
+  "negotiationId": "0",
+  "expiry": "1798221256",
+  "negotiation": {
+    "seller": "0x8A66fF5b11222761a5F50B3622fdc1510AAdc81f",
+    "buyer": "0x5096dAbc9Df560ecFD8F084Cd338192adD159965",
+    "title": "Sepakat live demo deal",
+    "expiry": "1798221256",
+    "status": 1,
+    "sellerCommitted": true,
+    "buyerCommitted": true,
+    "dealHandle": "0x791cbaecb4759deec262c506ff0d95e950a24362c7ff00000000000000610000",
+    "finalPriceHandle": "0xbb0cd7c77bb4fed2a048cce7f3133e43024fd68d52ff00000000000000610500"
+  },
+  "decrypted": {
+    "deal": true,
+    "finalPriceMicroUsd": "137734375",
+    "finalPriceUsd": 137.734375
+  },
+  "sellerConfidentialBalanceHandle": "0x3276d7024505cf4ae5b11851b858aa3f97c84e14dfff00000000000000610500",
+  "buyerConfidentialBalanceHandle": "0x0725b36cd37f2052a9a0b390cf76b8d4b04d2142ffff00000000000000610500",
+  "deployerBalanceAfter": "0.015552204",
+  "verified": true
+}

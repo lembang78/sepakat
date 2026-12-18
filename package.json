@@ -1,0 +1,1 @@
+{"dependencies":{"@fhevm/sdk":"0.14.10","@fhevm/solidity":"0.14.9","viem":"^2.58.14"},"description":"Sepakat — confidential 1v1 negotiation on BNB Chain testnet (Zama FHE). Testnet only.","name":"bnb-privacy-sepakat","private":true,"scripts":{"build":"forge build","deploy:bsc-testnet":"node scripts/deploy-and-run.mjs","test":"forge test -vv"},"type":"module","version":"1.0.0"}
