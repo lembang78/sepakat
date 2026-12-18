@@ -147,3 +147,9 @@ Details, ACL table and escrow flow: [CONTRACT-NOTES.md](CONTRACT-NOTES.md).
   revealing the price or limits.
 - **Audit + operator hardening:** external audit, and moving escrow to a
   per-negotiation vault to remove the pooled-balance assumption.
+- **Anti-probing pair limit:** cap repeat negotiations between the same
+  wallet pair (with cooldown), so a counterparty cannot binary-search a
+  limit across many one-shot rounds. Needs a contract upgrade; the live
+  V1 stays untouched until then.
+- **Contract source verification:** verify the Sepakat source on BscScan
+  so anyone can read the exact deployed code from the explorer.

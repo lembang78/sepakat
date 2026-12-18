@@ -52,6 +52,19 @@ Judge-facing root README: problem, how it works, randomized-split +
 one-shot rationale, live addresses, run instructions, confidentiality
 table, honest limitations, What's Next.
 
+## Phase-2 polish — DONE 19 Dec (frontend only, contract untouched)
+
+Wallet-free simulator (exact contract logic, randomized 25–75% split),
+live expiry countdown + plain-language status line, per-browser
+negotiation history (localStorage, live on-chain status), EN/ID toggle
+(default EN, persisted), and a fairness-proof section linking the live
+contract + proof negotiation #0 resolve tx. Build passes, secret scan
+clean, pushed `01a0913`, Vercel auto-deploy verified live at
+https://sepakat-three.vercel.app/ (new bundle, COOP/COEP intact).
+Deliberately not done: anti-probing pair-repeat limit and BscScan source
+verification — both documented in README What's Next; live V1 contract
+unchanged.
+
 ## Not done — needs Roby (approval / his accounts)
 
 1. ~~Publish public GitHub repo~~ DONE 19 Dec:
