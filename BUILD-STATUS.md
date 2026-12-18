@@ -10,6 +10,14 @@ directory `frontend`, COOP/COEP headers verified 19 Dec, negotiation
 #0 shows DEAL $118.81 on V2). Final HackQuest submission HELD pending
 Rotor review — do not submit/post anything.
 
+Rotor final polish (19 Dec, score 7.5/10): simulator number-input clamp
+bug fixed (raw text while typing, clamp on blur/Enter; clear->1->12->120
+ends at 120, logic-tested), remaining EN strings localized (proof heading,
+Negotiation label, friendly localized wallet/RPC errors via errors.ts),
+escrow+bond explained in plain sentences, expiry shows timezone (WIB),
+countdown prominent in header for open negotiations (mock-data verified;
+no open negotiation on V2 to screenshot). Frontend only, contract untouched.
+
 ## Done, with evidence
 
 ### 1. Production contract — DONE

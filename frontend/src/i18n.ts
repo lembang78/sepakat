@@ -190,6 +190,41 @@ const en = {
     'Built on BNB Chain testnet with Zama Protocol FHE. Contract:',
   footerTestnet:
     'Testnet only — locked funds use mock dollars with no real value; no real funds ever move.',
+  negLabel: 'Negotiation',
+  proofTitle: 'Sepakat live proof deal',
+  readingChain: 'Reading from BSC testnet…',
+  loadError:
+    'Could not read negotiation #{id} from BSC testnet. It may not exist yet, or the network is unreachable. Try refreshing in a moment.',
+  decryptError:
+    'The public result could not be revealed just now. Nothing is lost — press Reveal result to try again.',
+  prepError:
+    'Locking funds stopped at the “{step}” step, so nothing was committed and the negotiation is untouched. Fix the issue and try again.',
+  priceAboveZero: 'Enter a price above $0.',
+  errRejected: 'Request cancelled in your wallet. Nothing was sent.',
+  errInsufficient:
+    'Not enough testnet funds for gas. Top up the wallet with testnet BNB, then try again.',
+  errNetwork: 'Network hiccup reaching BSC testnet. Check your connection and try again.',
+  errGeneric: 'Something went wrong and nothing was sent. Please try again.',
+  escrowExplain:
+    'Escrow, in plain words: the buyer’s money is held by the contract — not by the seller, not by us — and only moves when the deal is decided.',
+  bondExplain:
+    'Bond, in plain words: the seller’s good-faith deposit, locked by the contract and returned on every honest outcome.',
+  validConnectFirst: 'Connect your wallet first — you are the seller.',
+  validBuyerAddr: 'That buyer address does not look valid.',
+  validBuyerDiff:
+    'Buyer must be a different wallet than yours. Negotiation needs two sides.',
+  validTitle: 'Give the negotiation a title, e.g. “Used MacBook Pro 14”.',
+  validExpiry: 'Expiry must be at least 1 hour.',
+  validBond: 'Set a seller bond above $0 — it is your skin in the game.',
+  txCreated: 'Created negotiation',
+  txMinted: 'Minted testnet mock dollars',
+  txApproved: 'Approved the confidential wrapper',
+  txWrapped: 'Wrapped into confidential mock dollars',
+  txOperator: 'Authorized Sepakat to lock funds (1 hour)',
+  txSellerCommit: 'Seller committed secret minimum',
+  txBuyerCommit: 'Buyer committed secret maximum',
+  txResolved: 'Resolved on sealed numbers',
+  shareLinkLabel: 'Shareable link',
 };
 
 export type Strings = typeof en;
@@ -383,6 +418,41 @@ const id: Strings = {
     'Dibangun di BNB Chain testnet dengan Zama Protocol FHE. Kontrak:',
   footerTestnet:
     'Khusus testnet — dana terkunci memakai dollar mock tanpa nilai nyata; tidak ada dana asli yang bergerak.',
+  negLabel: 'Negosiasi',
+  proofTitle: 'Bukti deal live Sepakat',
+  readingChain: 'Membaca dari BSC testnet…',
+  loadError:
+    'Negosiasi #{id} tidak bisa dibaca dari BSC testnet. Mungkin belum ada, atau jaringannya tidak terjangkau. Coba refresh sebentar lagi.',
+  decryptError:
+    'Hasil publiknya belum bisa dibuka sekarang. Tidak ada yang hilang — tekan Buka hasil untuk mencoba lagi.',
+  prepError:
+    'Penguncian dana berhenti di langkah “{step}”, jadi tidak ada yang terkunci dan negosiasinya tidak tersentuh. Perbaiki masalahnya lalu coba lagi.',
+  priceAboveZero: 'Masukkan harga di atas $0.',
+  errRejected: 'Permintaan dibatalkan di wallet. Tidak ada yang terkirim.',
+  errInsufficient:
+    'Dana testnet untuk gas tidak cukup. Isi wallet dengan BNB testnet, lalu coba lagi.',
+  errNetwork: 'Jaringan ke BSC testnet tersendat. Periksa koneksimu lalu coba lagi.',
+  errGeneric: 'Ada yang salah dan tidak ada yang terkirim. Silakan coba lagi.',
+  escrowExplain:
+    'Escrow, bahasa awamnya: uang pembeli dipegang kontrak — bukan penjual, bukan kami — dan hanya bergerak saat deal diputuskan.',
+  bondExplain:
+    'Bond (jaminan), bahasa awamnya: deposit keseriusan penjual, dikunci kontrak dan kembali pada setiap hasil yang jujur.',
+  validConnectFirst: 'Hubungkan wallet kamu dulu — kamu penjualnya.',
+  validBuyerAddr: 'Alamat pembeli itu kelihatannya tidak valid.',
+  validBuyerDiff:
+    'Pembeli harus wallet yang berbeda dari wallet kamu. Negosiasi butuh dua pihak.',
+  validTitle: 'Beri judul negosiasinya, mis. “MacBook Pro 14 bekas”.',
+  validExpiry: 'Kedaluwarsa minimal 1 jam.',
+  validBond: 'Tentukan jaminan penjual di atas $0 — itu bukti keseriusanmu.',
+  txCreated: 'Negosiasi dibuat',
+  txMinted: 'Dollar mock testnet dicetak',
+  txApproved: 'Pembungkus rahasia disetujui',
+  txWrapped: 'Dibungkus menjadi dollar mock rahasia',
+  txOperator: 'Sepakat diizinkan mengunci dana (1 jam)',
+  txSellerCommit: 'Penjual mengunci harga terendah rahasia',
+  txBuyerCommit: 'Pembeli mengunci budget tertinggi rahasia',
+  txResolved: 'Diputuskan dari angka tersegel',
+  shareLinkLabel: 'Link yang bisa dibagikan',
 };
 
 export const STRINGS: Record<Lang, Strings> = { en, id };

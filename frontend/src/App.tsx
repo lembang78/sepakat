@@ -5,6 +5,7 @@ import History, { rememberNegotiation } from './History';
 import { STRINGS, loadLang, saveLang, type Lang } from './i18n';
 import NegotiationView, { type TxRecord } from './NegotiationView';
 import Simulator from './Simulator';
+import { friendlyError } from './errors';
 import {
   connectWallet,
   createNegotiation,
@@ -57,9 +58,9 @@ export default function App() {
       setAccount(addr);
       setChainId(await currentChainId());
     } catch (e) {
-      setWalletError((e as Error).message.slice(0, 250));
+      setWalletError(friendlyError(e, t));
     }
-  }, []);
+  }, [t]);
 
   // Track wallet account / network changes.
   useEffect(() => {
@@ -139,16 +140,16 @@ export default function App() {
 
   async function create() {
     setCreateError(null);
-    if (!account) return setCreateError('Connect your wallet first — you are the seller.');
-    if (!isAddress(buyer)) return setCreateError('That buyer address does not look valid.');
+    if (!account) return setCreateError(t.validConnectFirst);
+    if (!isAddress(buyer)) return setCreateError(t.validBuyerAddr);
     if (buyer.toLowerCase() === account.toLowerCase())
-      return setCreateError('Buyer must be a different wallet than yours. Negotiation needs two sides.');
-    if (!title.trim()) return setCreateError('Give the negotiation a title, e.g. “Used MacBook Pro 14”.');
+      return setCreateError(t.validBuyerDiff);
+    if (!title.trim()) return setCreateError(t.validTitle);
     const hours = Number(expiryHours);
-    if (!hours || hours <= 0) return setCreateError('Expiry must be at least 1 hour.');
+    if (!hours || hours <= 0) return setCreateError(t.validExpiry);
     const bondMicro = usdToMicro(bond || '0');
     if (bondMicro <= 0n)
-      return setCreateError('Set a seller bond above $0 — it is your skin in the game.');
+      return setCreateError(t.validBond);
     try {
       setCreating(true);
       const expiry = BigInt(Math.floor(Date.now() / 1000) + hours * 3600);
@@ -159,11 +160,11 @@ export default function App() {
         expiry,
         bondMicro,
       );
-      addTx({ label: 'Created negotiation', hash });
+      addTx({ label: t.txCreated, hash });
       setCreated({ id, hash });
       openNegotiation(id);
     } catch (e) {
-      setCreateError((e as Error).message.slice(0, 300));
+      setCreateError(friendlyError(e, t));
     } finally {
       setCreating(false);
     }
@@ -236,6 +237,9 @@ export default function App() {
             <p>{t.step3p}</p>
           </div>
         </div>
+        <p className="hint" style={{ marginTop: 14 }}>
+          {t.escrowExplain} {t.bondExplain}
+        </p>
       </section>
 
       <Simulator t={t} />
@@ -317,7 +321,7 @@ export default function App() {
         {createError && <div className="notice error">{createError}</div>}
         {created && (
           <div className="notice good">
-            Negotiation #{created.id.toString()}{' '}
+            {t.negLabel} #{created.id.toString()}{' '}
             {t.createdNote.split('{link}')[0]}
             <a href={EXPLORER_TX(created.hash)} target="_blank" rel="noreferrer">{t.viewTx}</a>
             {t.createdNote.split('{link}')[1]}

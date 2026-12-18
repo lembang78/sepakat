@@ -10,6 +10,7 @@ import {
   type PublicResult,
 } from './fhe';
 import type { Lang, Strings } from './i18n';
+import { friendlyError } from './errors';
 import {
   cancelNegotiation,
   commitBuyerMax,
@@ -107,12 +108,10 @@ export default function NegotiationView({ lang, id, account, onConnect, txs, add
       setNeg(n);
       setLoadError(null);
     } catch (e) {
-      setLoadError(
-        `Could not read negotiation #${id} from BSC testnet. ` +
-          `It may not exist yet, or the RPC is unreachable. (${(e as Error).message.slice(0, 120)})`,
-      );
+      console.warn('[sepakat] read failed', e);
+      setLoadError(t.loadError.replace('{id}', id.toString()));
     }
-  }, [id]);
+  }, [id, t]);
 
   useEffect(() => {
     void refresh();
@@ -134,9 +133,9 @@ export default function NegotiationView({ lang, id, account, onConnect, txs, add
     setDecrypting(true);
     decryptResult(neg.dealHandle, neg.finalPriceHandle)
       .then(setResult)
-      .catch((e) => setActionError(`Public decrypt failed: ${(e as Error).message.slice(0, 200)}`))
+      .catch((e) => { console.warn('[sepakat] decrypt failed', e); setActionError(t.decryptError); })
       .finally(() => setDecrypting(false));
-  }, [neg, result, decrypting]);
+  }, [neg, result, decrypting, t]);
 
   // Decrypt the public bondPosted flag once the seller has committed, so
   // the buyer can verify the bond really posted before locking escrow.
@@ -156,11 +155,11 @@ export default function NegotiationView({ lang, id, account, onConnect, txs, add
   if (!neg) {
     return (
       <section className="panel">
-        <h2>Negotiation #{id.toString()}</h2>
+        <h2>{t.negLabel} #{id.toString()}</h2>
         {loadError ? (
           <div className="notice error">{loadError}</div>
         ) : (
-          <p className="sub"><span className="spinner" />Reading from BSC testnet…</p>
+          <p className="sub"><span className="spinner" />{t.readingChain}</p>
         )}
       </section>
     );
@@ -172,7 +171,14 @@ export default function NegotiationView({ lang, id, account, onConnect, txs, add
   const expired = expiryMs < now;
   const expiryText = new Date(expiryMs).toLocaleString(
     lang === 'id' ? 'id-ID' : 'en-US',
-    { dateStyle: 'medium', timeStyle: 'short' },
+    {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZoneName: 'short',
+    },
   );
   const statusName =
     neg.status === 0 ? t.statusOpen : neg.status === 1 ? t.statusResolvedPill : t.statusCancelledPill;
@@ -205,7 +211,7 @@ export default function NegotiationView({ lang, id, account, onConnect, txs, add
     setActionError(null);
     const micro = usdToMicro(price);
     if (micro <= 0n) {
-      setActionError('Enter a price above $0.');
+      setActionError(t.priceAboveZero);
       return;
     }
     try {
@@ -226,10 +232,10 @@ export default function NegotiationView({ lang, id, account, onConnect, txs, add
           setOperator: { status: 'pending' },
         });
         const stepLabels: Record<EscrowPrepStepId, string> = {
-          mint: 'Minted testnet mock dollars (USDCMock)',
-          approve: 'Approved cUSDCMock wrapper',
-          wrap: 'Wrapped into confidential cUSDCMock',
-          setOperator: 'Authorized Sepakat as operator (1 hour)',
+          mint: t.txMinted,
+          approve: t.txApproved,
+          wrap: t.txWrapped,
+          setOperator: t.txOperator,
         };
         let current: EscrowPrepStepId = 'mint';
         try {
@@ -241,10 +247,8 @@ export default function NegotiationView({ lang, id, account, onConnect, txs, add
           });
         } catch (e) {
           setPrep((prev) => ({ ...prev, [current]: { status: 'failed' } }));
-          throw new Error(
-            `Escrow preparation failed at the "${current}" step, so nothing was committed ` +
-              `and the negotiation is untouched. Fix the issue and try again. (${(e as Error).message.slice(0, 180)})`,
-          );
+          console.warn('[sepakat] escrow prep failed', e);
+          throw new Error(t.prepError.replace('{step}', current));
         }
         prepDoneFor.current = prepAmount;
       }
@@ -255,11 +259,11 @@ export default function NegotiationView({ lang, id, account, onConnect, txs, add
       const hash = isSeller
         ? await commitSellerMin(account, id, enc.handle, enc.inputProof)
         : await commitBuyerMax(account, id, enc.handle, enc.inputProof);
-      addTx({ label: isSeller ? 'Seller committed secret minimum' : 'Buyer committed secret maximum', hash });
+      addTx({ label: isSeller ? t.txSellerCommit : t.txBuyerCommit, hash });
       setPrice('');
       await refresh();
     } catch (e) {
-      setActionError((e as Error).message.slice(0, 300));
+      setActionError(friendlyError(e, t));
     } finally {
       setPhase('idle');
     }
@@ -271,11 +275,11 @@ export default function NegotiationView({ lang, id, account, onConnect, txs, add
     try {
       setPhase('resolving');
       const hash = await resolveNegotiation(account, id);
-      addTx({ label: 'Resolved on encrypted numbers', hash });
+      addTx({ label: t.txResolved, hash });
       decryptTriedFor.current = '';
       await refresh();
     } catch (e) {
-      setActionError((e as Error).message.slice(0, 300));
+      setActionError(friendlyError(e, t));
     } finally {
       setPhase('idle');
     }
@@ -290,7 +294,7 @@ export default function NegotiationView({ lang, id, account, onConnect, txs, add
       addTx({ label: 'Cancelled negotiation', hash });
       await refresh();
     } catch (e) {
-      setActionError((e as Error).message.slice(0, 300));
+      setActionError(friendlyError(e, t));
     } finally {
       setPhase('idle');
     }
@@ -324,14 +328,20 @@ export default function NegotiationView({ lang, id, account, onConnect, txs, add
     <section className="panel">
       <div className="neg-head">
         <div>
-          <h2 className="neg-title">{neg.title || `Negotiation #${id}`}</h2>
+          <h2 className="neg-title">{id === 0n ? t.proofTitle : neg.title || `${t.negLabel} #${id}`}</h2>
           <p className="sub" style={{ marginBottom: 0 }}>
-            Negotiation #{id.toString()} ·{' '}
-            {neg.status === 0
-              ? expired
-                ? `${t.expiredAgo} · ${t.expiryLabel}: ${expiryText}`
-                : `${t.expiresIn} ${formatCountdown(expiryMs - now)} · ${t.expiryLabel}: ${expiryText}`
-              : `${t.expiryLabel}: ${expiryText}`}
+            {t.negLabel} #{id.toString()} ·{' '}
+            {neg.status === 0 && !expired ? (
+              <>
+                {t.expiresIn}{' '}
+                <strong className="countdown">{formatCountdown(expiryMs - now)}</strong>
+                {` · ${t.expiryLabel}: ${expiryText}`}
+              </>
+            ) : neg.status === 0 ? (
+              `${t.expiredAgo} · ${t.expiryLabel}: ${expiryText}`
+            ) : (
+              `${t.expiryLabel}: ${expiryText}`
+            )}
             {account && !isSeller && !isBuyer ? ` · ${t.negObserver}` : ''}
           </p>
           <p className="status-line">{statusLine}</p>
@@ -363,12 +373,13 @@ export default function NegotiationView({ lang, id, account, onConnect, txs, add
               ? t.bondPostedNo
               : t.bondChecking
           : t.bondWaitingSeller}
+        <div className="hint">{t.bondExplain}</div>
       </div>
 
       {neg.status === 0 && (
         <>
           <div className="share-row">
-            <input type="text" readOnly value={shareUrl} aria-label="Shareable link" />
+            <input type="text" readOnly value={shareUrl} aria-label={t.shareLinkLabel} />
             <button
               className="btn secondary"
               onClick={() => {
