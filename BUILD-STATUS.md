@@ -1,9 +1,15 @@
 # Sepakat — Build Status (phase 1, 19 Dec 2026)
 
-Roby approved full build 19 Dec 2026. Deadline: HackQuest submit
-16 Jan 2027 06:59 WIB, Zama track. Internal target: judge-ready before
-4 Jan 2027. Nothing has been registered, published, hosted or posted —
-all of those need Roby's approval.
+Roby approved full build 19 Dec 2026, then approved publish + hosting.
+Deadline: HackQuest submit 16 Jan 2027 06:59 WIB, Zama track. Internal
+target: judge-ready before 4 Jan 2027. Repo is PUBLIC:
+https://github.com/lembang78/sepakat (secret scan clean, `.env` absent
+from pushed tree, verified via GitHub API 19 Dec). Hosting is NOT live
+yet — no Vercel/Netlify/Cloudflare account is connected on the VM;
+deploy configs are in the repo (`frontend/vercel.json`,
+`frontend/netlify.toml`, `frontend/public/_headers`, all COOP/COEP +
+SPA fallback). Roby's one step: import the repo on Vercel with root
+directory `frontend`. Nothing registered or posted yet.
 
 ## Done, with evidence
 
@@ -50,13 +56,12 @@ table, honest limitations, What's Next.
 
 ## Not done — needs Roby (approval / his accounts)
 
-1. **Publish public GitHub repo** (submission requires codebase link).
-   Repo is ready; `.env` gitignored, secret scan before push.
-2. **Host the frontend** (submission requires app website). Must send
-   COOP `same-origin` + COEP `require-corp` or encryption degrades to
-   single-thread. GitHub Pages cannot set those headers — needs a host
-   that can (e.g. Vercel/Netlify/Cloudflare Pages config) or accept
-   slower single-thread encrypt.
+1. ~~Publish public GitHub repo~~ DONE 19 Dec:
+   https://github.com/lembang78/sepakat
+2. **Host the frontend** (submission requires app website). Configs
+   ready in repo; Roby imports on Vercel, root directory `frontend`
+   (build `npm run build`, output `dist` auto-detected). COOP/COEP
+   headers come from `frontend/vercel.json`.
 3. **HackQuest registration** + track selection (Zama). Solo/fee/KYC
    terms still not stated on the HackQuest page — unverified.
 4. **X post** introducing Sepakat from @rusmana62 (required link).
