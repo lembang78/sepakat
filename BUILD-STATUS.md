@@ -4,12 +4,10 @@ Roby approved full build 19 Dec 2026, then approved publish + hosting.
 Deadline: HackQuest submit 16 Jan 2027 06:59 WIB, Zama track. Internal
 target: judge-ready before 4 Jan 2027. Repo is PUBLIC:
 https://github.com/lembang78/sepakat (secret scan clean, `.env` absent
-from pushed tree, verified via GitHub API 19 Dec). Hosting is NOT live
-yet — no Vercel/Netlify/Cloudflare account is connected on the VM;
-deploy configs are in the repo (`frontend/vercel.json`,
-`frontend/netlify.toml`, `frontend/public/_headers`, all COOP/COEP +
-SPA fallback). Roby's one step: import the repo on Vercel with root
-directory `frontend`. Nothing registered or posted yet.
+from pushed tree, verified via GitHub API 19 Dec). Hosting is LIVE:
+https://sepakat-three.vercel.app/ (Vercel Hobby free tier, root
+directory `frontend`, COOP/COEP headers verified 19 Dec, negotiation
+#0 shows DEAL $137.73). Nothing registered or posted yet.
 
 ## Done, with evidence
 
@@ -58,8 +56,7 @@ table, honest limitations, What's Next.
 
 1. ~~Publish public GitHub repo~~ DONE 19 Dec:
    https://github.com/lembang78/sepakat
-2. **Host the frontend** (submission requires app website). Configs
-   ready in repo; Roby imports on Vercel, root directory `frontend`
+2. ~~Host the frontend~~ DONE 19 Dec: https://sepakat-three.vercel.app/
    (build `npm run build`, output `dist` auto-detected). COOP/COEP
    headers come from `frontend/vercel.json`.
 3. **HackQuest registration** + track selection (Zama). Solo/fee/KYC

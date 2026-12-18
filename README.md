@@ -98,11 +98,8 @@ in plaintext. Note: hosting must send COOP `same-origin` + COEP
 `require-corp` headers for multi-thread WASM encryption (the Vite config
 already sets them for dev/preview).
 
-Code: https://github.com/lembang78/sepakat — deploy configs for Vercel
-(`frontend/vercel.json`), Netlify (`frontend/netlify.toml`) and
-Cloudflare Pages (`frontend/public/_headers`) are included, all sending
-the COOP/COEP headers above with SPA fallback; import the repo with root
-directory `frontend`.
+Live app: https://sepakat-three.vercel.app/ (open `?id=0` for the
+resolved proof negotiation). Code: https://github.com/lembang78/sepakat
 
 ## Confidentiality design
 
