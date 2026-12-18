@@ -3,6 +3,7 @@ import type { Address, Hash } from 'viem';
 import type { Negotiation } from './abi';
 import { EXPLORER_ADDRESS, EXPLORER_TX, microToUsd, usdToMicro } from './config';
 import { decryptResult, encryptLimit, warmUpFhe, type PublicResult } from './fhe';
+import type { Strings } from './i18n';
 import {
   cancelNegotiation,
   commitBuyerMax,
@@ -24,6 +25,7 @@ interface Props {
   onConnect: () => void;
   txs: TxRecord[];
   addTx: (t: TxRecord) => void;
+  t: Strings;
 }
 
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
@@ -42,7 +44,30 @@ function useElapsed(running: boolean): number {
   return secs;
 }
 
-export default function NegotiationView({ id, account, onConnect, txs, addTx }: Props) {
+function useNow(active: boolean): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!active) return;
+    const iv = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(iv);
+  }, [active]);
+  return now;
+}
+
+function formatCountdown(ms: number): string {
+  if (ms <= 0) return '0s';
+  const total = Math.floor(ms / 1000);
+  const d = Math.floor(total / 86400);
+  const h = Math.floor((total % 86400) / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const sec = total % 60;
+  if (d > 0) return `${d}d ${h}h ${m}m`;
+  if (h > 0) return `${h}h ${m}m ${sec}s`;
+  if (m > 0) return `${m}m ${sec}s`;
+  return `${sec}s`;
+}
+
+export default function NegotiationView({ id, account, onConnect, txs, addTx, t }: Props) {
   const [neg, setNeg] = useState<Negotiation | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [result, setResult] = useState<PublicResult | null>(null);
@@ -63,6 +88,7 @@ export default function NegotiationView({ id, account, onConnect, txs, addTx }: 
   const [copied, setCopied] = useState(false);
   const decryptTriedFor = useRef<string>('');
   const elapsed = useElapsed(phase === 'encrypting');
+  const now = useNow(true);
 
   const refresh = useCallback(async () => {
     try {
@@ -116,9 +142,23 @@ export default function NegotiationView({ id, account, onConnect, txs, addTx }: 
 
   const isSeller = same(account, neg.seller);
   const isBuyer = same(account, neg.buyer);
-  const expired = Number(neg.expiry) * 1000 < Date.now();
-  const expiryText = new Date(Number(neg.expiry) * 1000).toLocaleString();
-  const statusName = neg.status === 0 ? 'Open' : neg.status === 1 ? 'Resolved' : 'Cancelled';
+  const expiryMs = Number(neg.expiry) * 1000;
+  const expired = expiryMs < now;
+  const expiryText = new Date(expiryMs).toLocaleString();
+  const statusName =
+    neg.status === 0 ? t.statusOpen : neg.status === 1 ? t.statusResolvedPill : t.statusCancelledPill;
+  const statusLine =
+    neg.status === 1
+      ? t.statusResolved
+      : neg.status === 2
+        ? t.statusCancelled
+        : expired
+          ? t.statusExpired
+          : neg.sellerCommitted && neg.buyerCommitted
+            ? t.statusReady
+            : neg.sellerCommitted
+              ? t.statusWaitingBuyer
+              : t.statusWaitingSeller;
   const shareUrl = `${window.location.origin}${window.location.pathname}?id=${id}`;
 
   const myTurn =
@@ -222,8 +262,8 @@ export default function NegotiationView({ id, account, onConnect, txs, addTx }: 
   const partyCard = (role: 'Seller' | 'Buyer', addr: Address, committed: boolean, you: boolean) => (
     <div className={`party${you ? ' you' : ''}`}>
       <div className="role">
-        {role}
-        {you ? ' — that’s you' : ''}
+        {role === 'Seller' ? t.seller : t.buyer}
+        {you ? t.thatsYou : ''}
       </div>
       <div className="addr">
         <a href={EXPLORER_ADDRESS(addr)} target="_blank" rel="noreferrer">{short(addr)}</a>
@@ -231,17 +271,14 @@ export default function NegotiationView({ id, account, onConnect, txs, addTx }: 
       <div className={`state ${committed ? 'done' : 'waiting'}`}>
         {committed
           ? role === 'Seller'
-            ? '✓ Secret minimum committed'
-            : '✓ Secret maximum committed — escrow locked'
+            ? t.sellerCommitted
+            : t.buyerCommitted
           : role === 'Seller'
-            ? 'Waiting for secret minimum…'
-            : 'Waiting for secret maximum…'}
+            ? t.sellerWaiting
+            : t.buyerWaiting}
       </div>
       {committed && (
-        <div className="locked-note">
-          Stored on-chain as ciphertext. Nobody — not the other side, not us,
-          not a validator — can read it.
-        </div>
+        <div className="locked-note">{t.lockedNote}</div>
       )}
     </div>
   );
@@ -252,11 +289,17 @@ export default function NegotiationView({ id, account, onConnect, txs, addTx }: 
         <div>
           <h2 className="neg-title">{neg.title || `Negotiation #${id}`}</h2>
           <p className="sub" style={{ marginBottom: 0 }}>
-            Negotiation #{id.toString()} · {expired && neg.status === 0 ? 'expired' : `expires ${expiryText}`}
-            {account && !isSeller && !isBuyer ? ' · you are viewing as an observer' : ''}
+            Negotiation #{id.toString()} ·{' '}
+            {neg.status === 0
+              ? expired
+                ? `${t.expiredAgo} (${expiryText})`
+                : `${t.expiresIn} ${formatCountdown(expiryMs - now)} (${expiryText})`
+              : expiryText}
+            {account && !isSeller && !isBuyer ? ` · ${t.negObserver}` : ''}
           </p>
+          <p className="status-line">{statusLine}</p>
         </div>
-        <span className={`status-pill ${statusName.toLowerCase()}`}>{statusName}</span>
+        <span className={`status-pill ${neg.status === 0 ? 'open' : neg.status === 1 ? 'resolved' : 'cancelled'}`}>{statusName}</span>
       </div>
 
       <div className="parties">
@@ -276,7 +319,7 @@ export default function NegotiationView({ id, account, onConnect, txs, addTx }: 
                 setTimeout(() => setCopied(false), 2000);
               }}
             >
-              {copied ? 'Copied ✓' : 'Copy link for the other side'}
+              {copied ? t.copied : t.copyLink}
             </button>
           </div>
 
@@ -285,7 +328,7 @@ export default function NegotiationView({ id, account, onConnect, txs, addTx }: 
               You are viewing read-only. Connect the seller or buyer wallet to
               commit a secret limit.{' '}
               <button className="btn small" onClick={onConnect} style={{ marginLeft: 8 }}>
-                Connect wallet
+                {t.connectWallet}
               </button>
             </div>
           )}
@@ -294,7 +337,7 @@ export default function NegotiationView({ id, account, onConnect, txs, addTx }: 
             <div className="mt">
               <label className="field">
                 <span>
-                  {isSeller ? 'Your secret minimum price (USD)' : 'Your secret maximum budget (USD)'}
+                  {isSeller ? t.yourMin : t.yourMax}
                 </span>
                 <div className="price-input">
                   <span className="prefix">$</span>
@@ -381,8 +424,8 @@ export default function NegotiationView({ id, account, onConnect, txs, addTx }: 
                     : phase === 'sending'
                       ? 'Confirm in wallet…'
                       : isSeller
-                        ? 'Encrypt & commit my minimum'
-                        : 'Prepare escrow, encrypt & commit my maximum'}
+                        ? t.commitMin
+                        : t.commitMax}
               </button>
               {phase === 'encrypting' && (
                 <div className="busy-box">
@@ -417,10 +460,10 @@ export default function NegotiationView({ id, account, onConnect, txs, addTx }: 
               </p>
               {account ? (
                 <button className="btn big" onClick={() => void resolve()} disabled={phase !== 'idle'}>
-                  {phase === 'resolving' ? 'Resolving…' : 'Resolve — reveal deal & price only'}
+                  {phase === 'resolving' ? t.resolving : t.resolveBtn}
                 </button>
               ) : (
-                <button className="btn big" onClick={onConnect}>Connect wallet to resolve</button>
+                <button className="btn big" onClick={onConnect}>{t.connectToResolve}</button>
               )}
             </div>
           )}
@@ -441,8 +484,8 @@ export default function NegotiationView({ id, account, onConnect, txs, addTx }: 
                   {phase === 'cancelling'
                     ? 'Cancelling…'
                     : expired
-                      ? 'Cancel expired negotiation (refund buyer escrow)'
-                      : 'Cancel negotiation'}
+                      ? t.cancelExpiredBtn
+                      : t.cancelBtn}
                 </button>
               ) : (
                 <button className="btn danger small" onClick={onConnect}>
@@ -460,13 +503,13 @@ export default function NegotiationView({ id, account, onConnect, txs, addTx }: 
       )}
 
       {neg.status === 2 && (
-        <div className="notice error">This negotiation was cancelled. The committed limits stay encrypted forever.</div>
+        <div className="notice error">{t.statusCancelled}</div>
       )}
 
       {neg.status === 1 && (
         <div className="result">
           {decrypting && (
-            <p><span className="spinner" />Decrypting the public result via the Zama relayer…</p>
+            <p><span className="spinner" />{t.decrypting}</p>
           )}
           {result && (
             <>
@@ -479,15 +522,9 @@ export default function NegotiationView({ id, account, onConnect, txs, addTx }: 
                   {microToUsd(result.finalPriceMicro)}
                 </div>
               ) : (
-                <p>The buyer’s maximum was below the seller’s minimum. Neither number was revealed — not even now.</p>
+                <p>{t.noDealText}</p>
               )}
-              <p>
-                The final price is a randomized point between the two secret
-                limits (25–75% of the gap), computed on encrypted numbers.
-                Because the split is random, neither side can work backwards
-                to the other’s limit. Both limits stay encrypted forever —
-                only this result was ever decryptable.
-              </p>
+              <p>{t.resultNote}</p>
             </>
           )}
           {!result && !decrypting && (
@@ -498,7 +535,7 @@ export default function NegotiationView({ id, account, onConnect, txs, addTx }: 
                 setNeg({ ...neg });
               }}
             >
-              Reveal result
+              {t.revealResult}
             </button>
           )}
         </div>

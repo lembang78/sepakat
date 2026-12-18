@@ -207,3 +207,47 @@ input.mono { font-family: var(--mono); font-size: 14px; }
 .prep-steps li.failed { color: var(--red); font-weight: 600; }
 .prep-mark { display: inline-block; width: 1.2em; text-align: center; font-weight: 700; }
 .prep-warn { border-left: 3px solid var(--amber); padding-left: 10px; }
+
+/* ---------- phase-2: simulator, history, language, fairness ---------- */
+.lang-toggle {
+  display: inline-flex; border: 1px solid var(--line); border-radius: 999px;
+  overflow: hidden; background: var(--card);
+}
+.lang-toggle button {
+  border: none; background: transparent; padding: 5px 12px;
+  font-size: 12px; font-weight: 700; letter-spacing: 0.06em; color: var(--ink-soft);
+}
+.lang-toggle button.active { background: var(--accent); color: #fff; }
+
+.sim { border-color: #bcd8c8; }
+.sim-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 22px; }
+@media (max-width: 720px) { .sim-grid { grid-template-columns: 1fr; } }
+.sim-side { border: 1px solid var(--line); border-radius: 12px; padding: 18px; background: var(--paper); }
+.sim-amount {
+  font-family: var(--serif); font-size: 40px; font-weight: 700; line-height: 1.1;
+  font-variant-numeric: tabular-nums; margin: 4px 0 10px; min-height: 44px;
+}
+.sim-side input[type='range'] { width: 100%; accent-color: var(--accent); height: 28px; }
+.sim-result { padding-top: 12px; }
+.sim-result .verdict { font-size: clamp(44px, 8vw, 72px); }
+.sim-result .price { font-size: clamp(32px, 6vw, 52px); }
+
+.status-line {
+  margin: 10px 0 0; font-weight: 600; color: var(--accent-dark);
+  background: var(--accent-tint); border: 1px solid #bcd8c8;
+  border-radius: 10px; padding: 10px 14px; font-size: 15px;
+}
+
+.history-list { list-style: none; margin: 0; padding: 0; }
+.history-list li + li { margin-top: 10px; }
+.history-row {
+  width: 100%; display: flex; justify-content: space-between; align-items: center;
+  gap: 14px; text-align: left; background: var(--paper);
+  border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px;
+  font-size: 16px; color: var(--ink);
+}
+.history-row:hover { border-color: var(--accent); }
+.history-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.history-main strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.fair .btn { text-decoration: none; display: inline-block; }

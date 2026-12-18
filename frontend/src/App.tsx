@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { isAddress, type Address } from 'viem';
 import { CONTRACT_ADDRESS, EXPLORER_ADDRESS, EXPLORER_TX } from './config';
+import History, { rememberNegotiation } from './History';
+import { STRINGS, loadLang, saveLang, type Lang } from './i18n';
 import NegotiationView, { type TxRecord } from './NegotiationView';
+import Simulator from './Simulator';
 import {
   connectWallet,
   createNegotiation,
@@ -11,6 +14,8 @@ import {
 } from './wallet';
 
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
+const RESOLVE_TX =
+  '0xf2871a416d2163524401060079085b338acb28aa09c928c4f458ba5c467b7195';
 
 function idFromUrl(): bigint | null {
   const raw = new URLSearchParams(window.location.search).get('id');
@@ -19,11 +24,14 @@ function idFromUrl(): bigint | null {
 }
 
 export default function App() {
+  const [lang, setLang] = useState<Lang>(() => loadLang());
+  const t = STRINGS[lang];
   const [account, setAccount] = useState<Address | null>(null);
   const [chainId, setChainId] = useState<number | null>(null);
   const [negId, setNegId] = useState<bigint | null>(() => idFromUrl());
   const [txs, setTxs] = useState<TxRecord[]>([]);
   const [walletError, setWalletError] = useState<string | null>(null);
+  const [historyKey, setHistoryKey] = useState('');
 
   // Create form
   const [buyer, setBuyer] = useState('');
@@ -36,7 +44,7 @@ export default function App() {
   // Open-by-id
   const [openId, setOpenId] = useState('');
 
-  const addTx = useCallback((t: TxRecord) => setTxs((prev) => [...prev, t]), []);
+  const addTx = useCallback((tx: TxRecord) => setTxs((prev) => [...prev, tx]), []);
 
   const connect = useCallback(async () => {
     setWalletError(null);
@@ -66,7 +74,22 @@ export default function App() {
     };
   }, []);
 
+  // Remember a negotiation opened via shared link.
+  useEffect(() => {
+    if (negId !== null) {
+      rememberNegotiation(negId);
+      setHistoryKey(negId.toString());
+    }
+  }, [negId]);
+
+  function switchLang(next: Lang) {
+    setLang(next);
+    saveLang(next);
+  }
+
   function openNegotiation(id: bigint) {
+    rememberNegotiation(id);
+    setHistoryKey(`${id}-${Date.now()}`);
     setNegId(id);
     const url = new URL(window.location.href);
     url.searchParams.set('id', id.toString());
@@ -106,77 +129,86 @@ export default function App() {
           SEPAKAT<span>.</span>
         </div>
         <div className="topbar-right">
+          <span className="lang-toggle" role="group" aria-label="Language">
+            <button
+              className={lang === 'en' ? 'active' : ''}
+              onClick={() => switchLang('en')}
+            >
+              EN
+            </button>
+            <button
+              className={lang === 'id' ? 'active' : ''}
+              onClick={() => switchLang('id')}
+            >
+              ID
+            </button>
+          </span>
           <span className="badge">BSC Testnet · Chain 97</span>
           {wrongNetwork && (
             <button className="btn small" onClick={() => void ensureChain97().then(() => currentChainId().then(setChainId))}>
-              Switch to BSC testnet
+              {t.switchNetwork}
             </button>
           )}
           {account ? (
             <span className="badge ok" title={account}>{short(account)}</span>
           ) : (
             <button className="btn small" onClick={() => void connect()}>
-              Connect wallet
+              {t.connectWallet}
             </button>
           )}
         </div>
       </header>
 
-      {!hasInjectedWallet() && (
-        <div className="notice">
-          No injected wallet detected. You can still open any negotiation link
-          read-only; to commit a limit you will need MetaMask (or similar) on
-          BSC testnet with a little tBNB for gas.
-        </div>
-      )}
+      {!hasInjectedWallet() && <div className="notice">{t.noWallet}</div>}
       {walletError && <div className="notice error">{walletError}</div>}
 
       <section className="hero">
         <h1>
-          Negotiate without revealing <em>your limit</em>.
+          {t.heroA}
+          <em>{t.heroB}</em>.
         </h1>
-        <p className="tagline">
-          Deal price computed on encrypted numbers. The seller’s minimum and the
-          buyer’s maximum are encrypted in their own browsers, compared by the
-          contract under fully homomorphic encryption — and never revealed to
-          anyone. Only the answer comes out: deal, and at what price.
-        </p>
+        <p className="tagline">{t.tagline}</p>
 
         <div className="steps">
           <div className="step">
             <div className="n">01</div>
-            <h3>Seller seals a minimum</h3>
-            <p>The lowest acceptable price is encrypted in the seller’s browser and committed on-chain as ciphertext.</p>
+            <h3>{t.step1t}</h3>
+            <p>{t.step1p}</p>
           </div>
           <div className="step">
             <div className="n">02</div>
-            <h3>Buyer seals a maximum</h3>
-            <p>The buyer’s budget gets the same treatment, and that amount is escrowed in confidential testnet dollars. Neither side — nor anyone watching the chain — can read either number.</p>
+            <h3>{t.step2t}</h3>
+            <p>{t.step2p}</p>
           </div>
           <div className="step">
             <div className="n">03</div>
-            <h3>Only the deal is revealed</h3>
-            <p>The contract compares the ciphertexts and picks a randomized price inside the overlap. Limits stay encrypted forever.</p>
+            <h3>{t.step3t}</h3>
+            <p>{t.step3p}</p>
           </div>
         </div>
       </section>
 
+      <Simulator t={t} />
+
       {negId !== null && (
-        <NegotiationView id={negId} account={account} onConnect={() => void connect()} txs={txs} addTx={addTx} />
+        <NegotiationView
+          id={negId}
+          account={account}
+          onConnect={() => void connect()}
+          txs={txs}
+          addTx={addTx}
+          t={t}
+        />
       )}
 
       <section className="panel">
-        <h2>Start a negotiation</h2>
-        <p className="sub">
-          You are the seller. Name the buyer’s wallet, share the link, and each
-          of you commits one secret number. One shot — no haggling rounds, so
-          nobody can binary-search the other’s limit.
-        </p>
+        <h2>{t.startTitle}</h2>
+        <p className="sub">{t.startSub}</p>
         <label className="field">
-          <span>What is being negotiated?</span>
+          <span>{t.startWhat}</span>
           <input
             type="text"
-            placeholder="e.g. Used MacBook Pro 14, 2023"
+            placeholder={t.startWhatPh}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             maxLength={120}
@@ -184,7 +216,7 @@ export default function App() {
         </label>
         <div className="grid2">
           <label className="field">
-            <span>Buyer wallet address</span>
+            <span>{t.startBuyer}</span>
             <input
               type="text"
               className="mono"
@@ -194,23 +226,23 @@ export default function App() {
             />
           </label>
           <label className="field">
-            <span>Expires in</span>
+            <span>{t.startExpiry}</span>
             <select value={expiryHours} onChange={(e) => setExpiryHours(e.target.value)}>
-              <option value="1">1 hour</option>
-              <option value="6">6 hours</option>
-              <option value="24">24 hours</option>
-              <option value="72">3 days</option>
-              <option value="168">7 days</option>
+              <option value="1">1 {t.hour}</option>
+              <option value="6">6 {t.hours}</option>
+              <option value="24">24 {t.hours}</option>
+              <option value="72">3 {t.days}</option>
+              <option value="168">7 {t.days}</option>
             </select>
           </label>
         </div>
         <div className="row">
           {account ? (
             <button className="btn big" onClick={() => void create()} disabled={creating}>
-              {creating ? 'Creating…' : 'Create negotiation'}
+              {creating ? t.creating : t.create}
             </button>
           ) : (
-            <button className="btn big" onClick={() => void connect()}>Connect wallet to start</button>
+            <button className="btn big" onClick={() => void connect()}>{t.connectToStart}</button>
           )}
         </div>
         {createError && <div className="notice error">{createError}</div>}
@@ -224,13 +256,13 @@ export default function App() {
       </section>
 
       <section className="panel">
-        <h2>Open a negotiation</h2>
-        <p className="sub">Have an ID from the other side? Open it — viewing needs no wallet.</p>
+        <h2>{t.openTitle}</h2>
+        <p className="sub">{t.openSub}</p>
         <div className="share-row" style={{ marginTop: 0 }}>
           <input
             type="text"
             inputMode="numeric"
-            placeholder="Negotiation ID, e.g. 0"
+            placeholder={t.openPh}
             value={openId}
             onChange={(e) => setOpenId(e.target.value.replace(/[^0-9]/g, ''))}
           />
@@ -239,13 +271,31 @@ export default function App() {
             disabled={!openId}
             onClick={() => openNegotiation(BigInt(openId))}
           >
-            Open
+            {t.open}
+          </button>
+        </div>
+      </section>
+
+      <History t={t} refreshKey={historyKey} onOpen={openNegotiation} />
+
+      <section className="panel fair">
+        <h2>{t.fairTitle}</h2>
+        <p className="sub" style={{ marginBottom: 14 }}>{t.fairBody}</p>
+        <div className="row">
+          <a className="btn secondary" href={EXPLORER_ADDRESS(CONTRACT_ADDRESS)} target="_blank" rel="noreferrer">
+            {t.fairContract}
+          </a>
+          <a className="btn secondary" href={EXPLORER_TX(RESOLVE_TX)} target="_blank" rel="noreferrer">
+            {t.fairResolve}
+          </a>
+          <button className="btn secondary" onClick={() => openNegotiation(0n)}>
+            {t.fairProof}
           </button>
         </div>
       </section>
 
       <footer className="footer-notes">
-        <h3>Why the limits really stay secret</h3>
+        <h3>{t.whyTitle}</h3>
         <ul>
           <li>
             <strong>Encrypted before sending.</strong> Your limit is encrypted
