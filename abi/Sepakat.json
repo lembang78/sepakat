@@ -25,6 +25,19 @@
   },
   {
     "type": "function",
+    "name": "PAIR_COOLDOWN",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint64",
+        "internalType": "uint64"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "cancel",
     "inputs": [
       {
@@ -113,6 +126,11 @@
         "name": "expiry",
         "type": "uint64",
         "internalType": "uint64"
+      },
+      {
+        "name": "sellerBond",
+        "type": "uint64",
+        "internalType": "uint64"
       }
     ],
     "outputs": [
@@ -179,6 +197,16 @@
         "name": "finalPriceHandle",
         "type": "bytes32",
         "internalType": "bytes32"
+      },
+      {
+        "name": "sellerBond",
+        "type": "uint64",
+        "internalType": "uint64"
+      },
+      {
+        "name": "bondPostedHandle",
+        "type": "bytes32",
+        "internalType": "bytes32"
       }
     ],
     "stateMutability": "view"
@@ -192,6 +220,35 @@
         "name": "",
         "type": "uint256",
         "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "pairStatus",
+    "inputs": [
+      {
+        "name": "seller",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "buyer",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "active",
+        "type": "bool",
+        "internalType": "bool"
+      },
+      {
+        "name": "cooldownUntil",
+        "type": "uint64",
+        "internalType": "uint64"
       }
     ],
     "stateMutability": "view"
@@ -221,6 +278,37 @@
       }
     ],
     "stateMutability": "view"
+  },
+  {
+    "type": "event",
+    "name": "BondSlashed",
+    "inputs": [
+      {
+        "name": "id",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "seller",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "buyer",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "bond",
+        "type": "uint64",
+        "indexed": false,
+        "internalType": "uint64"
+      }
+    ],
+    "anonymous": false
   },
   {
     "type": "event",
@@ -287,6 +375,31 @@
   },
   {
     "type": "event",
+    "name": "PairCooldownStarted",
+    "inputs": [
+      {
+        "name": "seller",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "buyer",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "cooldownUntil",
+        "type": "uint64",
+        "indexed": false,
+        "internalType": "uint64"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
     "name": "Resolved",
     "inputs": [
       {
@@ -328,6 +441,11 @@
   },
   {
     "type": "error",
+    "name": "InvalidBond",
+    "inputs": []
+  },
+  {
+    "type": "error",
     "name": "InvalidBuyer",
     "inputs": []
   },
@@ -359,6 +477,27 @@
   {
     "type": "error",
     "name": "NotSeller",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "PairBusy",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "PairCooldown",
+    "inputs": [
+      {
+        "name": "cooldownUntil",
+        "type": "uint64",
+        "internalType": "uint64"
+      }
+    ]
+  },
+  {
+    "type": "error",
+    "name": "SellerNotCommitted",
     "inputs": []
   },
   {

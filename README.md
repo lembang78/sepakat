@@ -29,16 +29,21 @@ walk away having revealed nothing.
 
 ## How it works
 
-1. **Seller creates a negotiation** for a named buyer, with a title and an
-   expiry, then commits an encrypted minimum price.
+1. **Seller creates a negotiation** for a named buyer, with a title, an
+   expiry, and a public **bond** amount — then commits first: encrypted
+   minimum price plus the bond escrowed in cUSDCMock (ERC-7984
+   confidential token). The buyer never locks funds against a seller who
+   has posted nothing, and a publicly decryptable `bondPosted` flag lets
+   the buyer verify the bond actually moved before committing.
 2. **Buyer commits an encrypted maximum budget.** The same transaction
-   pulls that amount into escrow in cUSDCMock (ERC-7984 confidential
-   token), so the money is locked before the outcome is known.
+   pulls that amount into escrow, so the money is locked before the
+   outcome is known.
 3. **Anyone resolves.** The contract compares the two ciphertexts
    (`buyerMax >= sellerMin`) and computes the final price homomorphically.
-   Deal: seller is paid the final price from escrow, buyer is refunded the
-   difference. No deal: buyer is refunded in full. Settlement amounts move
-   as encrypted token transfers.
+   Deal: seller is paid the final price from escrow and gets the bond
+   back, buyer is refunded the difference. No deal: buyer is refunded in
+   full and the bond returns to the seller — honest no-deal is never
+   punished. Settlement amounts move as encrypted token transfers.
 4. **Only the result is public.** `deal` and `finalPrice` are made
    publicly decryptable; anyone can verify them through the Zama relayer.
    The limits are never granted decrypt rights to anyone — not the
@@ -53,7 +58,24 @@ two limits (`FHE.randEuint64`). The revealed price proves a deal existed
 inside both limits, but neither side can back-compute the other's number.
 Negotiations are also **one-shot**: each side commits exactly once and
 resolve runs once, so nobody can binary-search the other's limit through
-repeated deal/no-deal answers.
+repeated deal/no-deal answers. On top of that, an **anti-probing pair
+guard** allows only one open negotiation per ordered seller–buyer pair,
+then enforces a **7-day cooldown** after it closes — probing a limit
+across rounds becomes slow and publicly visible. (Honest limit: fresh
+sybil wallets are fresh pairs; the guard raises the cost and visibility
+of probing, it does not make it impossible. Identity/reputation binding
+is the long-term answer.)
+
+### Seller bond — skin in the game, one verifiable forfeit
+
+The seller's bond returns on every honest outcome: deal, no-deal,
+expiry, or cancelling before the buyer commits. It is forfeited to the
+buyer in exactly one contract-verifiable case: **the seller cancels
+after the buyer has locked escrow** — backing out once the counterparty
+is committed. What the bond deliberately does not claim is delivery:
+on-chain cannot judge whether an off-chain good arrived, and a
+buyer-dispute slash would let a buyer take delivery *and* the bond.
+Asset-side delivery escrow is What's Next, not a fake feature.
 
 ### Escrow that cannot fake a deal
 
@@ -66,13 +88,19 @@ holds. This is covered by a dedicated test
 
 ## Live on BSC testnet (chain 97)
 
-- **Sepakat contract:** `0xbce31944fa0b262fbc70eb7deba21b6dfe48b8d6`
+- **Sepakat contract (V2):** `0x0a967a6edaadaab12e612290b2b2d9c0f9b20c16`
+  — escrow + seller bond + anti-probing pair guard, 25/25 tests.
 - **Settlement token:** cUSDCMock `0xbD875FBC6048461f703691793049Da082CeF9e78`
-- **Proof negotiation #0:** seller sealed $100, buyer sealed $160 and
-  escrowed it, resolve settled in one transaction, public decrypt:
-  **deal = true, final price = $137.734375** — inside the 25–75% band
-  [$115, $145], and not the midpoint ($130), exactly as designed.
-  Full transaction list in [DEPLOYMENTS.md](DEPLOYMENTS.md).
+- **Proof negotiation #0 (V2):** seller sealed $100 and posted a $10
+  bond, buyer sealed $160 and escrowed it, resolve settled in one
+  transaction, public decrypt: **deal = true, final price = $118.808593**
+  — inside the 25–75% band [$115, $145], and not the midpoint ($130).
+  A second concurrent negotiation for the same pair reverted live
+  (pair guard), and `bondPosted` decrypted true before the buyer
+  committed. Full transaction list in [DEPLOYMENTS.md](DEPLOYMENTS.md).
+- **V1 (historical):** `0xbce31944fa0b262fbc70eb7deba21b6dfe48b8d6`,
+  proof negotiation DEAL $137.734375 — kept as the first live proof;
+  V2 replaced it in the app only after being proven better.
 
 ## Run it
 
@@ -81,7 +109,7 @@ the `latest` tag predates BSC config):
 
 ```bash
 export PATH="$HOME/.foundry/bin:$PATH"
-forge test        # 14/14 cleartext FHEVM tests
+forge test        # 25/25 cleartext FHEVM tests
 ```
 
 Frontend (Vite + React + TS, `@fhevm/sdk` 0.14.10):
@@ -107,6 +135,7 @@ resolved proof negotiation). Code: https://github.com/lembang78/sepakat
 |---|---|---|---|
 | Seller minimum | — | never | never |
 | Buyer maximum / escrowed | never | — | never |
+| Seller bond amount / posted? | public | public | public |
 | Deal result | after resolve | after resolve | after resolve |
 | Final price | after resolve | after resolve | after resolve |
 
@@ -120,10 +149,14 @@ Details, ACL table and escrow flow: [CONTRACT-NOTES.md](CONTRACT-NOTES.md).
   ~35 s cold, ~25 s warm (cached key material) to encrypt one limit +
   input proof; ~15 s public decrypt. The UI shows an honest timer and
   warms up in the background. This is the main UX cost of FHE right now.
-- **Operator authorization:** ERC-7984 has no amount allowance, so the
-  buyer authorizes Sepakat as operator for a short window (1 hour in the
-  UI). The contract code only ever pulls the committed maximum, but the
-  trust assumption is real and we say so in the UI.
+- **Operator authorization:** ERC-7984 has no amount allowance, so both
+  sides authorize Sepakat as operator for a short window (1 hour in the
+  UI) to pull the bond / escrow at commit. The contract code only ever
+  pulls the committed amounts, but the trust assumption is real and we
+  say so in the UI.
+- **Pair guard vs sybils:** the 7-day pair cooldown cannot stop fresh
+  wallets. It makes probing slow, costly (new bond each round), and
+  visible — not impossible.
 - **Price reveals a band, not a point.** Any revealed price inside the
   interval constrains where the other limit could be; the randomized
   split keeps the exact value unrecoverable.
@@ -147,9 +180,11 @@ Details, ACL table and escrow flow: [CONTRACT-NOTES.md](CONTRACT-NOTES.md).
   revealing the price or limits.
 - **Audit + operator hardening:** external audit, and moving escrow to a
   per-negotiation vault to remove the pooled-balance assumption.
-- **Anti-probing pair limit:** cap repeat negotiations between the same
-  wallet pair (with cooldown), so a counterparty cannot binary-search a
-  limit across many one-shot rounds. Needs a contract upgrade; the live
-  V1 stays untouched until then.
+- **Delivery escrow:** release payment against on-chain asset delivery
+  (NFT/token) or a buyer-confirm + timeout window with an arbitrator —
+  the seller bond covers backing out, not off-chain delivery.
+- **Identity/reputation binding:** make the pair guard sybil-resistant
+  by binding negotiation history to a durable identity, not just a
+  wallet address.
 - **Contract source verification:** verify the Sepakat source on BscScan
   so anyone can read the exact deployed code from the explorer.

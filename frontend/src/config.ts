@@ -1,12 +1,15 @@
 import type { Address } from 'viem';
 
 /**
- * Sepakat contract on BSC testnet (chain 97), deployed 19 Dec 2026 with
- * escrow enabled. Live negotiation #0 resolved DEAL at $137.734375
- * (seller min $100, buyer max $160). See ../DEPLOYMENTS.md.
+ * Sepakat V2 contract on BSC testnet (chain 97), deployed 19 Dec 2026
+ * with escrow, seller bond, and the anti-probing pair guard enabled.
+ * Live proof negotiation #0 resolved DEAL at $118.808593 (seller min
+ * $100 sealed, buyer max $160 escrowed, seller bond $10 posted).
+ * V1 (0xbce31944fa0b262fbc70eb7deba21b6dfe48b8d6, DEAL $137.734375)
+ * is kept as historical proof. See ../DEPLOYMENTS.md.
  */
 export const CONTRACT_ADDRESS: Address =
-  '0xbce31944fa0b262fbc70eb7deba21b6dfe48b8d6';
+  '0x0a967a6edaadaab12e612290b2b2d9c0f9b20c16';
 
 /**
  * Settlement token: cUSDCMock, an ERC-7984 confidential token (6 decimals).

@@ -230,3 +230,18 @@ export async function decryptResult(
     finalPriceMicro: BigInt(price.value as bigint),
   };
 }
+
+/**
+ * Public-decrypt the bondPosted flag: did the seller's full bond actually
+ * move into escrow? The buyer checks this before locking their own funds
+ * (ERC-7984 transfers silently move 0 on insufficient balance).
+ */
+export async function decryptBondPosted(
+  bondPostedHandle: `0x${string}`,
+): Promise<boolean> {
+  const client = await getClient();
+  const clear = await client.decryptPublicValues({
+    encryptedValues: [bondPostedHandle],
+  });
+  return Boolean(clear[0].value);
+}

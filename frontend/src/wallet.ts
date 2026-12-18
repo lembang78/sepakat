@@ -133,6 +133,8 @@ export async function readNegotiation(id: bigint): Promise<Negotiation> {
     buyerCommitted: r[6],
     dealHandle: r[7],
     finalPriceHandle: r[8],
+    sellerBond: r[9],
+    bondPostedHandle: r[10],
   };
 }
 
@@ -141,18 +143,39 @@ export async function createNegotiation(
   buyer: Address,
   title: string,
   expiryUnix: bigint,
+  sellerBondMicro: bigint,
 ): Promise<{ id: bigint; hash: Hash }> {
   await ensureChain97();
-  // Simulate first to learn the id the contract will assign.
+  // Simulate first to learn the id the contract will assign. Simulation
+  // also surfaces the pair guard (PairBusy / PairCooldown) before sending.
   const { result: id } = await publicClient.simulateContract({
     address: CONTRACT_ADDRESS,
     abi: sepakatAbi,
     functionName: 'createNegotiation',
-    args: [buyer, title, expiryUnix],
+    args: [buyer, title, expiryUnix, sellerBondMicro],
     account,
   });
-  const hash = await write(account, 'createNegotiation', [buyer, title, expiryUnix]);
+  const hash = await write(account, 'createNegotiation', [
+    buyer,
+    title,
+    expiryUnix,
+    sellerBondMicro,
+  ]);
   return { id, hash };
+}
+
+/** Anti-probing pair guard state for an ordered (seller, buyer) pair. */
+export async function readPairStatus(
+  seller: Address,
+  buyer: Address,
+): Promise<{ active: boolean; cooldownUntil: bigint }> {
+  const r = await publicClient.readContract({
+    address: CONTRACT_ADDRESS,
+    abi: sepakatAbi,
+    functionName: 'pairStatus',
+    args: [seller, buyer],
+  });
+  return { active: r[0], cooldownUntil: r[1] };
 }
 
 export const commitSellerMin = (
@@ -184,12 +207,15 @@ export interface EscrowPrepStepEvent {
 }
 
 /**
- * Buyer escrow preparation — MUST complete before commitBuyerMax.
+ * Escrow preparation — MUST complete before committing, for both sides:
+ * the buyer escrows their maximum at commitBuyerMax, the seller escrows
+ * their public bond at commitSellerMin.
  *
- * commitBuyerMax pulls the encrypted maximum into escrow via ERC-7984
- * confidentialTransferFrom. That transfer does not revert on failure: if
- * the buyer holds no cUSDCMock, or has not authorized Sepakat as operator,
- * it silently moves 0 and the one-shot negotiation is burned as a no-deal.
+ * Both commits pull funds via ERC-7984 confidentialTransferFrom. That
+ * transfer does not revert on failure: if the committer holds no
+ * cUSDCMock, or has not authorized Sepakat as operator, it silently
+ * moves 0 — burning the buyer's one shot as a no-deal, or leaving the
+ * seller's bondPosted flag false so the buyer rightly refuses to commit.
  * So before encrypting/committing we, in order, each waiting for receipt:
  *   1. mint USDCMock (testnet mock dollars) to the buyer,
  *   2. approve the cUSDCMock wrapper to pull it,
@@ -198,7 +224,7 @@ export interface EscrowPrepStepEvent {
  *      so this is time-bounded, all-or-nothing access (UI warns).
  * Any failure throws and the caller must NOT commit.
  */
-export async function prepareBuyerEscrow(
+async function prepareEscrowFunds(
   account: Address,
   amountMicro: bigint,
   onStep: (e: EscrowPrepStepEvent) => void,
@@ -227,3 +253,9 @@ export async function prepareBuyerEscrow(
     until,
   ]);
 }
+
+/** Buyer: fund the escrowed maximum before commitBuyerMax. */
+export const prepareBuyerEscrow = prepareEscrowFunds;
+
+/** Seller: fund the public bond before commitSellerMin. */
+export const prepareSellerBond = prepareEscrowFunds;

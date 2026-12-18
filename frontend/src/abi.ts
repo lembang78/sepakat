@@ -12,6 +12,7 @@ export const sepakatAbi = [
       { name: 'buyer', type: 'address' },
       { name: 'title', type: 'string' },
       { name: 'expiry', type: 'uint64' },
+      { name: 'sellerBond', type: 'uint64' }, // public bond, micro-USD
     ],
     outputs: [{ name: '', type: 'uint256' }],
   },
@@ -66,6 +67,23 @@ export const sepakatAbi = [
       { name: 'buyerCommitted', type: 'bool' },
       { name: 'dealHandle', type: 'bytes32' },
       { name: 'finalPriceHandle', type: 'bytes32' },
+      { name: 'sellerBond', type: 'uint64' },
+      { name: 'bondPostedHandle', type: 'bytes32' },
+    ],
+  },
+  {
+    // Anti-probing pair guard: one active negotiation per ordered
+    // (seller, buyer) pair, then a 7-day cooldown after it closes.
+    type: 'function',
+    name: 'pairStatus',
+    stateMutability: 'view',
+    inputs: [
+      { name: 'seller', type: 'address' },
+      { name: 'buyer', type: 'address' },
+    ],
+    outputs: [
+      { name: 'active', type: 'bool' },
+      { name: 'cooldownUntil', type: 'uint64' },
     ],
   },
   {
@@ -119,6 +137,25 @@ export const sepakatAbi = [
   },
   {
     type: 'event',
+    name: 'BondSlashed',
+    inputs: [
+      { name: 'id', type: 'uint256', indexed: true },
+      { name: 'seller', type: 'address', indexed: true },
+      { name: 'buyer', type: 'address', indexed: true },
+      { name: 'bond', type: 'uint64', indexed: false },
+    ],
+  },
+  {
+    type: 'event',
+    name: 'PairCooldownStarted',
+    inputs: [
+      { name: 'seller', type: 'address', indexed: true },
+      { name: 'buyer', type: 'address', indexed: true },
+      { name: 'cooldownUntil', type: 'uint64', indexed: false },
+    ],
+  },
+  {
+    type: 'event',
     name: 'Cancelled',
     inputs: [{ name: 'id', type: 'uint256', indexed: true }],
   },
@@ -136,6 +173,10 @@ export interface Negotiation {
   buyerCommitted: boolean;
   dealHandle: `0x${string}`;
   finalPriceHandle: `0x${string}`;
+  /** Public seller bond amount, micro-USD. */
+  sellerBond: bigint;
+  /** Publicly decryptable "bond actually posted" flag handle (0 pre-commit). */
+  bondPostedHandle: `0x${string}`;
 }
 
 /**

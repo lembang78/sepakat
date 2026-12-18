@@ -7,7 +7,8 @@ https://github.com/lembang78/sepakat (secret scan clean, `.env` absent
 from pushed tree, verified via GitHub API 19 Dec). Hosting is LIVE:
 https://sepakat-three.vercel.app/ (Vercel Hobby free tier, root
 directory `frontend`, COOP/COEP headers verified 19 Dec, negotiation
-#0 shows DEAL $137.73). Nothing registered or posted yet.
+#0 shows DEAL $118.81 on V2). Final HackQuest submission HELD pending
+Rotor review — do not submit/post anything.
 
 ## Done, with evidence
 
@@ -99,3 +100,21 @@ unchanged.
   angle was unoccupied at last check — re-check before submit.
 - Collision: Bittensor build window 4–11 Jan; Sepakat should be
   submission-ready (repo + hosting + video) before then.
+
+## V2 wiring — DONE 19 Dec (contract proven first, then frontend)
+
+V2 contract `0x0a967a6edaadaab12e612290b2b2d9c0f9b20c16` (seller bond +
+anti-probing pair guard, 7-day cooldown) brought into the main repo;
+`forge test` 25/25 in main repo before wiring. Frontend: bond input
+(default $10) on create, pair-status cooldown/busy warning blocks
+create, seller commit prepares bond funds (mint/approve/wrap/
+setOperator) before committing, buyer view decrypts `bondPosted` and
+blocks commit unless true, seller cancel after buyer commit shows
+explicit bond-forfeit warning. App points at V2; `?id=0` is the V2
+proof (DEAL $118.81); V1 kept as historical proof in README/
+DEPLOYMENTS. Rotor polish folded in: complete EN/ID strings (footer,
+verdicts, tab title), larger labelled language toggle (default EN),
+simulator number inputs synced with sliders + $10/$500 range labels,
+labelled expiry date (id-ID format in ID mode) with live countdown,
+benefit-first copy with jargon softened and a friendly no-wallet note.
+Manual MetaMask run-through still pending before any submission.

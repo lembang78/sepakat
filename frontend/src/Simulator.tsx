@@ -39,6 +39,7 @@ export default function Simulator({ t }: { t: Strings }) {
   }
 
   const sealed = phase !== 'idle';
+  const clamp = (v: number) => Math.min(500, Math.max(10, Math.round(v) || 10));
 
   return (
     <section className="panel sim">
@@ -50,36 +51,78 @@ export default function Simulator({ t }: { t: Strings }) {
           <label className="field">
             <span>{t.simSeller}</span>
           </label>
-          <div className="sim-amount">{sealed ? '🔒' : `$${sellerMin}`}</div>
+          <div className="sim-amount">
+            {sealed ? (
+              '🔒'
+            ) : (
+              <span className="sim-num">
+                $
+                <input
+                  type="number"
+                  min={10}
+                  max={500}
+                  step={1}
+                  value={sellerMin}
+                  onChange={(e) => setSellerMin(clamp(Number(e.target.value)))}
+                  aria-label={t.simSeller}
+                />
+              </span>
+            )}
+          </div>
           <input
             type="range"
             min={10}
             max={500}
-            step={5}
+            step={1}
             value={sellerMin}
             disabled={sealed}
             onChange={(e) => setSellerMin(Number(e.target.value))}
             aria-label={t.simSeller}
           />
-          <div className="hint">{sealed ? t.simSealedSeller : '$10 – $500'}</div>
+          <div className="sim-range-labels">
+            <span>$10</span>
+            <span>$500</span>
+          </div>
+          <div className="hint">{sealed ? t.simSealedSeller : ''}</div>
         </div>
 
         <div className="sim-side">
           <label className="field">
             <span>{t.simBuyer}</span>
           </label>
-          <div className="sim-amount">{sealed ? '🔒' : `$${buyerMax}`}</div>
+          <div className="sim-amount">
+            {sealed ? (
+              '🔒'
+            ) : (
+              <span className="sim-num">
+                $
+                <input
+                  type="number"
+                  min={10}
+                  max={500}
+                  step={1}
+                  value={buyerMax}
+                  onChange={(e) => setBuyerMax(clamp(Number(e.target.value)))}
+                  aria-label={t.simBuyer}
+                />
+              </span>
+            )}
+          </div>
           <input
             type="range"
             min={10}
             max={500}
-            step={5}
+            step={1}
             value={buyerMax}
             disabled={sealed}
             onChange={(e) => setBuyerMax(Number(e.target.value))}
             aria-label={t.simBuyer}
           />
-          <div className="hint">{sealed ? t.simSealedBuyer : '$10 – $500'}</div>
+          <div className="sim-range-labels">
+            <span>$10</span>
+            <span>$500</span>
+          </div>
+          <div className="hint">{sealed ? t.simSealedBuyer : ''}</div>
         </div>
       </div>
 
@@ -97,7 +140,7 @@ export default function Simulator({ t }: { t: Strings }) {
       {phase === 'done' && result && (
         <div className="result sim-result">
           <div className={`verdict ${result.deal ? 'deal' : 'nodeal'}`}>
-            {result.deal ? 'DEAL' : 'NO DEAL'}
+            {result.deal ? t.dealVerdict : t.noDealVerdict}
           </div>
           {result.deal && (
             <div className="price">

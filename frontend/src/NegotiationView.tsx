@@ -2,13 +2,20 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Address, Hash } from 'viem';
 import type { Negotiation } from './abi';
 import { EXPLORER_ADDRESS, EXPLORER_TX, microToUsd, usdToMicro } from './config';
-import { decryptResult, encryptLimit, warmUpFhe, type PublicResult } from './fhe';
-import type { Strings } from './i18n';
+import {
+  decryptBondPosted,
+  decryptResult,
+  encryptLimit,
+  warmUpFhe,
+  type PublicResult,
+} from './fhe';
+import type { Lang, Strings } from './i18n';
 import {
   cancelNegotiation,
   commitBuyerMax,
   commitSellerMin,
   prepareBuyerEscrow,
+  prepareSellerBond,
   readNegotiation,
   resolveNegotiation,
   type EscrowPrepStepId,
@@ -20,6 +27,7 @@ export interface TxRecord {
 }
 
 interface Props {
+  lang: Lang;
   id: bigint;
   account: Address | null;
   onConnect: () => void;
@@ -67,7 +75,7 @@ function formatCountdown(ms: number): string {
   return `${sec}s`;
 }
 
-export default function NegotiationView({ id, account, onConnect, txs, addTx, t }: Props) {
+export default function NegotiationView({ lang, id, account, onConnect, txs, addTx, t }: Props) {
   const [neg, setNeg] = useState<Negotiation | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [result, setResult] = useState<PublicResult | null>(null);
@@ -86,6 +94,9 @@ export default function NegotiationView({ id, account, onConnect, txs, addTx, t 
   const [actionError, setActionError] = useState<string | null>(null);
   const [encryptMs, setEncryptMs] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
+  // Publicly decrypted bondPosted flag: null = not checked yet.
+  const [bondPosted, setBondPosted] = useState<boolean | null>(null);
+  const bondTriedFor = useRef<string>('');
   const decryptTriedFor = useRef<string>('');
   const elapsed = useElapsed(phase === 'encrypting');
   const now = useNow(true);
@@ -127,6 +138,21 @@ export default function NegotiationView({ id, account, onConnect, txs, addTx, t 
       .finally(() => setDecrypting(false));
   }, [neg, result, decrypting]);
 
+  // Decrypt the public bondPosted flag once the seller has committed, so
+  // the buyer can verify the bond really posted before locking escrow.
+  useEffect(() => {
+    if (!neg || !neg.sellerCommitted) return;
+    const handle = neg.bondPostedHandle;
+    if (!handle || /^0x0+$/.test(handle)) return;
+    if (bondTriedFor.current === handle) return;
+    bondTriedFor.current = handle;
+    decryptBondPosted(handle)
+      .then(setBondPosted)
+      .catch(() => {
+        bondTriedFor.current = '';
+      });
+  }, [neg]);
+
   if (!neg) {
     return (
       <section className="panel">
@@ -144,7 +170,10 @@ export default function NegotiationView({ id, account, onConnect, txs, addTx, t 
   const isBuyer = same(account, neg.buyer);
   const expiryMs = Number(neg.expiry) * 1000;
   const expired = expiryMs < now;
-  const expiryText = new Date(expiryMs).toLocaleString();
+  const expiryText = new Date(expiryMs).toLocaleString(
+    lang === 'id' ? 'id-ID' : 'en-US',
+    { dateStyle: 'medium', timeStyle: 'short' },
+  );
   const statusName =
     neg.status === 0 ? t.statusOpen : neg.status === 1 ? t.statusResolvedPill : t.statusCancelledPill;
   const statusLine =
@@ -161,11 +190,15 @@ export default function NegotiationView({ id, account, onConnect, txs, addTx, t 
               : t.statusWaitingSeller;
   const shareUrl = `${window.location.origin}${window.location.pathname}?id=${id}`;
 
+  // Seller commits first (minimum + bond). The buyer may commit only
+  // after the seller is in AND the bond is verified posted on-chain.
   const myTurn =
     neg.status === 0 &&
     !expired &&
-    ((isSeller && !neg.sellerCommitted) || (isBuyer && !neg.buyerCommitted));
+    ((isSeller && !neg.sellerCommitted) ||
+      (isBuyer && !neg.buyerCommitted && neg.sellerCommitted && bondPosted === true));
   const bothCommitted = neg.sellerCommitted && neg.buyerCommitted;
+  const sellerBondMicro = neg.sellerBond;
 
   async function commit() {
     if (!account) return;
@@ -176,12 +209,15 @@ export default function NegotiationView({ id, account, onConnect, txs, addTx, t 
       return;
     }
     try {
-      if (isBuyer && prepDoneFor.current !== micro) {
-        // Escrow prep MUST finish before committing: commitBuyerMax pulls
-        // the maximum via ERC-7984 confidentialTransferFrom, which silently
-        // moves 0 (no revert) if the buyer has no cUSDCMock balance or has
-        // not authorized Sepakat as operator — burning this one-shot
-        // negotiation as a no-deal. Any prep failure stops here.
+      const prepAmount = isSeller ? sellerBondMicro : micro;
+      if (prepDoneFor.current !== prepAmount) {
+        // Escrow prep MUST finish before committing: both commits pull
+        // funds via ERC-7984 confidentialTransferFrom (buyer maximum /
+        // seller bond), which silently moves 0 (no revert) if the
+        // committer has no cUSDCMock balance or has not authorized
+        // Sepakat as operator — burning the buyer's one shot as a
+        // no-deal, or leaving the seller's bondPosted flag false.
+        // Any prep failure stops here.
         setPhase('prepping');
         setPrep({
           mint: { status: 'pending' },
@@ -197,7 +233,8 @@ export default function NegotiationView({ id, account, onConnect, txs, addTx, t 
         };
         let current: EscrowPrepStepId = 'mint';
         try {
-          await prepareBuyerEscrow(account, micro, (e) => {
+          const prepare = isSeller ? prepareSellerBond : prepareBuyerEscrow;
+          await prepare(account, prepAmount, (e) => {
             current = e.step;
             setPrep((prev) => ({ ...prev, [e.step]: { status: e.status, hash: e.hash } }));
             if (e.status === 'done' && e.hash) addTx({ label: stepLabels[e.step], hash: e.hash });
@@ -205,11 +242,11 @@ export default function NegotiationView({ id, account, onConnect, txs, addTx, t 
         } catch (e) {
           setPrep((prev) => ({ ...prev, [current]: { status: 'failed' } }));
           throw new Error(
-            `Escrow preparation failed at the "${current}" step, so your maximum was NOT committed ` +
+            `Escrow preparation failed at the "${current}" step, so nothing was committed ` +
               `and the negotiation is untouched. Fix the issue and try again. (${(e as Error).message.slice(0, 180)})`,
           );
         }
-        prepDoneFor.current = micro;
+        prepDoneFor.current = prepAmount;
       }
       setPhase('encrypting');
       const enc = await encryptLimit(micro, account);
@@ -292,9 +329,9 @@ export default function NegotiationView({ id, account, onConnect, txs, addTx, t 
             Negotiation #{id.toString()} ·{' '}
             {neg.status === 0
               ? expired
-                ? `${t.expiredAgo} (${expiryText})`
-                : `${t.expiresIn} ${formatCountdown(expiryMs - now)} (${expiryText})`
-              : expiryText}
+                ? `${t.expiredAgo} · ${t.expiryLabel}: ${expiryText}`
+                : `${t.expiresIn} ${formatCountdown(expiryMs - now)} · ${t.expiryLabel}: ${expiryText}`
+              : `${t.expiryLabel}: ${expiryText}`}
             {account && !isSeller && !isBuyer ? ` · ${t.negObserver}` : ''}
           </p>
           <p className="status-line">{statusLine}</p>
@@ -305,6 +342,27 @@ export default function NegotiationView({ id, account, onConnect, txs, addTx, t 
       <div className="parties">
         {partyCard('Seller', neg.seller, neg.sellerCommitted, isSeller)}
         {partyCard('Buyer', neg.buyer, neg.buyerCommitted, isBuyer)}
+      </div>
+
+      <div
+        className={`notice${
+          neg.sellerCommitted && bondPosted === false
+            ? ' error'
+            : neg.sellerCommitted && bondPosted === true
+              ? ' good'
+              : ''
+        }`}
+      >
+        <strong>
+          {t.bondLabel}: ${microToUsd(neg.sellerBond)}
+        </strong>{' '}
+        {neg.sellerCommitted
+          ? bondPosted === true
+            ? t.bondPostedYes
+            : bondPosted === false
+              ? t.bondPostedNo
+              : t.bondChecking
+          : t.bondWaitingSeller}
       </div>
 
       {neg.status === 0 && (
@@ -325,8 +383,7 @@ export default function NegotiationView({ id, account, onConnect, txs, addTx, t 
 
           {!account && (
             <div className="notice">
-              You are viewing read-only. Connect the seller or buyer wallet to
-              commit a secret limit.{' '}
+              {t.readOnlyNote}{' '}
               <button className="btn small" onClick={onConnect} style={{ marginLeft: 8 }}>
                 {t.connectWallet}
               </button>
@@ -350,32 +407,35 @@ export default function NegotiationView({ id, account, onConnect, txs, addTx, t 
                     disabled={phase !== 'idle'}
                   />
                 </div>
-                <div className="hint">
-                  {isSeller
-                    ? 'The lowest you will accept. Encrypted in your browser before anything is sent — the other side never sees it, even after the deal.'
-                    : 'The most you will pay. Encrypted in your browser before anything is sent — the other side never sees it, even after the deal.'}{' '}
-                  One shot: once committed, it cannot be changed.
-                </div>
+                <div className="hint">{isSeller ? t.minHint : t.maxHint}</div>
               </label>
-              {isBuyer && (
+              {(
                 <div className="prep-box">
-                  <h4>Before you commit: escrow preparation</h4>
+                  <h4>{t.prepTitle}</h4>
                   <p>
-                    Your maximum is locked in escrow when you commit, so the
-                    seller knows the money is real. On deal, the seller is paid
-                    the final price and you are refunded the rest; on no-deal
-                    you are refunded in full. This uses{' '}
-                    <strong>testnet mock dollars</strong> (USDCMock /
-                    cUSDCMock) with no real value. Four wallet confirmations
-                    run first, in order — if any fails, nothing is committed:
+                    {isSeller
+                      ? t.prepSeller.replace('{bond}', microToUsd(neg.sellerBond))
+                      : t.prepBuyer}{' '}
+                    {t.prepUses}
                   </p>
                   <ol className="prep-steps">
                     {(
                       [
-                        ['mint', `Mint ${price ? `$${price}` : 'your maximum'} of mock dollars (USDCMock) to your wallet`],
-                        ['approve', 'Approve the confidential wrapper to pull them'],
-                        ['wrap', 'Wrap them into confidential cUSDCMock (balance stays encrypted)'],
-                        ['setOperator', 'Authorize Sepakat to pull the escrow at commit'],
+                        [
+                          'mint',
+                          isSeller
+                            ? t.prepMintSeller.replace('{bond}', microToUsd(neg.sellerBond))
+                            : t.prepMintBuyer.replace(
+                                '{amount}',
+                                price ? `$${price}` : '…',
+                              ),
+                        ],
+                        ['approve', t.prepApprove],
+                        ['wrap', t.prepWrap],
+                        [
+                          'setOperator',
+                          isSeller ? t.prepOperatorSeller : t.prepOperatorBuyer,
+                        ],
                       ] as [EscrowPrepStepId, string][]
                     ).map(([step, label]) => {
                       const st = prep[step];
@@ -391,7 +451,7 @@ export default function NegotiationView({ id, account, onConnect, txs, addTx, t 
                                   : '○'}
                           </span>{' '}
                           {label}
-                          {st?.status === 'running' && ' — confirm in wallet…'}
+                          {st?.status === 'running' && t.prepConfirm}
                           {st?.hash && (
                             <>
                               {' '}
@@ -404,25 +464,16 @@ export default function NegotiationView({ id, account, onConnect, txs, addTx, t 
                       );
                     })}
                   </ol>
-                  <p className="prep-warn">
-                    ⚠ Step 4 warning: ERC-7984 has no amount allowance, so
-                    operator access is <strong>all-or-nothing</strong> — while
-                    authorized, Sepakat could in principle move any of your
-                    cUSDCMock, not just this escrow. The authorization is{' '}
-                    <strong>time-bounded to 1 hour</strong> and then expires on
-                    its own; the contract code only ever pulls your committed
-                    maximum, at commit time. This is testnet mock money, but
-                    understand the trust assumption before confirming.
-                  </p>
+                  <p className="prep-warn">{t.prepWarn}</p>
                 </div>
               )}
               <button className="btn big" onClick={() => void commit()} disabled={phase !== 'idle' || !price}>
                 {phase === 'prepping'
-                  ? 'Preparing escrow — confirm each step…'
+                  ? t.preparing
                   : phase === 'encrypting'
-                    ? 'Encrypting…'
+                    ? t.encryptingBtn
                     : phase === 'sending'
-                      ? 'Confirm in wallet…'
+                      ? t.confirmWallet
                       : isSeller
                         ? t.commitMin
                         : t.commitMax}
@@ -430,34 +481,40 @@ export default function NegotiationView({ id, account, onConnect, txs, addTx, t 
               {phase === 'encrypting' && (
                 <div className="busy-box">
                   <span className="spinner" />
-                  Encrypting your limit — this never leaves your browser in
-                  plaintext. <span className="elapsed">{elapsed}s</span>
+                  {t.sealingBusy} <span className="elapsed">{elapsed}s</span>
                   <div className="hint" style={{ color: 'inherit' }}>
-                    First time can take a while (FHE key material downloads once,
-                    then it is cached in this browser).
+                    {t.sealingHint}
                   </div>
                 </div>
               )}
               {encryptMs !== null && phase === 'idle' && (
-                <div className="hint mt">Last encryption took {(encryptMs / 1000).toFixed(1)}s in this browser.</div>
+                <div className="hint mt">
+                  {t.lastSeal.replace('{secs}', (encryptMs / 1000).toFixed(1))}
+                </div>
               )}
             </div>
           )}
 
-          {account && (isSeller || isBuyer) && !myTurn && !bothCommitted && !expired && (
-            <div className="notice good">
-              Your limit is in. Share the link above — once the other side commits,
-              anyone can resolve and only the deal price is revealed.
-            </div>
+          {account &&
+            ((isSeller && neg.sellerCommitted && !neg.buyerCommitted) ||
+              (isBuyer && neg.buyerCommitted && !neg.sellerCommitted)) &&
+            !expired && (
+              <div className="notice good">{t.limitIn}</div>
+            )}
+
+          {isBuyer && !neg.buyerCommitted && !neg.sellerCommitted && !expired && (
+            <div className="notice">{t.bondWaitingSeller}</div>
           )}
+
+          {isBuyer &&
+            !neg.buyerCommitted &&
+            neg.sellerCommitted &&
+            bondPosted === false &&
+            !expired && <div className="notice error">{t.bondPostedNo}</div>}
 
           {bothCommitted && !expired && (
             <div className="mt">
-              <p>
-                Both limits are committed as ciphertext. Resolving computes the
-                deal <strong>on the encrypted numbers</strong> and reveals only
-                deal / no-deal and the final price.
-              </p>
+              <p>{t.bothIn}</p>
               {account ? (
                 <button className="btn big" onClick={() => void resolve()} disabled={phase !== 'idle'}>
                   {phase === 'resolving' ? t.resolving : t.resolveBtn}
@@ -469,34 +526,33 @@ export default function NegotiationView({ id, account, onConnect, txs, addTx, t 
           )}
 
           {expired && (
-            <div className="notice">
-              This negotiation has expired unresolved, so it can no longer be
-              committed to or resolved. Anyone can cancel it now — cancelling
-              refunds the buyer’s escrow in full. Until someone cancels, the
-              escrow stays locked.
-            </div>
+            <div className="notice">{t.expiredText}</div>
           )}
 
-          {((isSeller && !neg.buyerCommitted && !expired) || expired) && (
+          {((isSeller && !expired) || expired) && (
             <div className="mt">
               {account ? (
                 <button className="btn danger small" onClick={() => void cancel()} disabled={phase !== 'idle'}>
                   {phase === 'cancelling'
-                    ? 'Cancelling…'
+                    ? t.cancelling
                     : expired
                       ? t.cancelExpiredBtn
                       : t.cancelBtn}
                 </button>
               ) : (
                 <button className="btn danger small" onClick={onConnect}>
-                  Connect wallet to cancel &amp; refund escrow
+                  {t.connectToCancel}
                 </button>
               )}
-              <div className="hint">
-                {expired
-                  ? 'After expiry the contract lets anyone cancel; the buyer gets the full escrow back.'
-                  : 'As seller you can cancel only before the buyer commits. After expiry, anyone can cancel.'}
-              </div>
+              {isSeller && neg.buyerCommitted && !expired ? (
+                <div className="notice error">
+                  {t.cancelForfeit.replace('{bond}', microToUsd(neg.sellerBond))}
+                </div>
+              ) : (
+                <div className="hint">
+                  {expired ? t.cancelExpiredHint : t.cancelHint}
+                </div>
+              )}
             </div>
           )}
         </>
@@ -514,7 +570,7 @@ export default function NegotiationView({ id, account, onConnect, txs, addTx, t 
           {result && (
             <>
               <div className={`verdict ${result.deal ? 'deal' : 'nodeal'}`}>
-                {result.deal ? 'DEAL' : 'NO DEAL'}
+                {result.deal ? t.dealVerdict : t.noDealVerdict}
               </div>
               {result.deal ? (
                 <div className="price">
@@ -545,7 +601,7 @@ export default function NegotiationView({ id, account, onConnect, txs, addTx, t 
 
       {txs.length > 0 && (
         <div className="tx-list">
-          <h4>Your transactions (BSC testnet)</h4>
+          <h4>{t.txTitle}</h4>
           <ul>
             {txs.map((t) => (
               <li key={t.hash}>

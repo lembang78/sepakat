@@ -251,3 +251,22 @@ input.mono { font-family: var(--mono); font-size: 14px; }
 .history-main strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .fair .btn { text-decoration: none; display: inline-block; }
+
+/* ---------- polish: language toggle + simulator number inputs ---------- */
+.lang-toggle { display: inline-flex; align-items: center; gap: 6px; }
+.lang-label { font-size: 13px; font-weight: 600; color: var(--ink-soft); margin-right: 2px; }
+.lang-toggle button {
+  font-size: 15px; font-weight: 700; padding: 8px 16px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--card); color: var(--ink-soft);
+}
+.sim-num { display: inline-flex; align-items: center; gap: 2px; }
+.sim-num input[type='number'] {
+  width: 110px; font-size: inherit; font-weight: inherit; text-align: center;
+  padding: 2px 6px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--card); color: var(--ink);
+}
+.sim-range-labels {
+  display: flex; justify-content: space-between;
+  font-size: 12px; color: var(--ink-soft); margin-top: 2px;
+}
+input[type='range'] { width: 100%; accent-color: var(--accent); height: 28px; }

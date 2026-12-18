@@ -29,25 +29,29 @@ read-only with no wallet.
 
 `src/config.ts` holds the live addresses (BSC testnet, chain 97):
 
-- Sepakat: `0xbce31944fa0b262fbc70eb7deba21b6dfe48b8d6`
+- Sepakat V2: `0x0a967a6edaadaab12e612290b2b2d9c0f9b20c16`
+  (V1 historical: `0xbce31944fa0b262fbc70eb7deba21b6dfe48b8d6`)
 - cUSDCMock (ERC-7984 settlement token, 6 decimals):
   `0xbD875FBC6048461f703691793049Da082CeF9e78`
 - USDCMock (underlying, public mint, 6 decimals):
   `0xF468c93b4F9c5Fc72698d0674B7C5c61ceD124DC`
 
-Negotiation #0 is already resolved on-chain: DEAL at $137.734375
-(seller min $100, buyer max $160) — open `?id=0` to see it auto-decrypt.
+Negotiation #0 is already resolved on-chain: DEAL at $118.808593
+(seller min $100 + $10 bond, buyer max $160) — open `?id=0` to see it
+auto-decrypt.
 See `../DEPLOYMENTS.md` for tx hashes. `src/abi.ts` is verified against
 the compiled artifact `../abi/Sepakat.json`:
 
 ```
-createNegotiation(address buyer, string title, uint64 expiry) returns (uint256)
+createNegotiation(address buyer, string title, uint64 expiry, uint64 sellerBond) returns (uint256)
+pairStatus(address seller, address buyer) returns (bool active, uint64 cooldownUntil)
 commitSellerMin(uint256 id, externalEuint64 encMin, bytes inputProof)
 commitBuyerMax(uint256 id, externalEuint64 encMax, bytes inputProof)
 resolve(uint256 id)
 cancel(uint256 id)
 getNegotiation(uint256 id) returns (seller, buyer, title, expiry, status,
-  sellerCommitted, buyerCommitted, dealHandle, finalPriceHandle)
+  sellerCommitted, buyerCommitted, dealHandle, finalPriceHandle,
+  sellerBond, bondPostedHandle)
 negotiationCount() returns (uint256)
 token() returns (address)        // cUSDCMock
 MAX_PRICE() returns (uint64)     // limit clamp, 1e15 micro-USD
@@ -55,12 +59,19 @@ MAX_PRICE() returns (uint64)     // limit clamp, 1e15 micro-USD
 
 Events: `NegotiationCreated(id, seller, buyer indexed, title, expiry)`,
 `SellerCommitted(id)`, `BuyerCommitted(id)`, `Resolved(id)`,
-`Cancelled(id)`.
+`Cancelled(id)`, `BondSlashed(id, seller, buyer indexed, bond)`,
+`PairCooldownStarted(seller, buyer indexed, cooldownUntil)`.
 
 Prices are `euint64` micro-USD (6 decimals); the UI speaks USD.
 The new negotiation id comes from simulating `createNegotiation`.
 
-## Buyer escrow preparation (critical)
+## Escrow preparation (critical, both sides)
+
+The seller commits first (minimum + bond); the buyer may commit only
+after the publicly decryptable `bondPosted` flag verifies true — the UI
+decrypts it and blocks the buyer commit otherwise. Both commits pull
+funds via ERC-7984 `confidentialTransferFrom` (buyer maximum / seller
+bond), so both flows run the same explained prep first.
 
 `commitBuyerMax` pulls the buyer's encrypted maximum into escrow via
 ERC-7984 `confidentialTransferFrom`. That transfer **does not revert**
@@ -81,9 +92,10 @@ waits for its receipt; any failure stops before committing):
 Only then does it encrypt the maximum and call `commitBuyerMax`.
 On resolve: deal pays the seller the final price and refunds the buyer
 the remainder; no-deal refunds the full escrow. Cancel also refunds in
-full — the seller may cancel before the buyer commits, and **anyone**
-may cancel after expiry (the UI surfaces this; until someone does, an
-expired negotiation's escrow stays locked).
+full — the seller may cancel before the buyer commits (bond returned),
+or after (bond forfeited to the buyer, UI warns explicitly), and
+**anyone** may cancel after expiry (the UI surfaces this; until someone
+does, an expired negotiation's funds stay locked).
 
 RPCs (public, in `src/config.ts`): BSC testnet
 `https://bsc-testnet-rpc.publicnode.com`, plus Sepolia

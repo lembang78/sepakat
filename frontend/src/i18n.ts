@@ -4,23 +4,23 @@ const en = {
   connectWallet: 'Connect wallet',
   switchNetwork: 'Switch to BSC testnet',
   noWallet:
-    'No injected wallet detected. You can still try the simulator below and open any negotiation link read-only; to commit a limit you will need MetaMask (or similar) on BSC testnet with a little tBNB for gas.',
+    'Just looking? No wallet needed — try the simulator below, or open any negotiation link to watch. A wallet is only needed when you want to seal a limit yourself.',
   heroA: 'Negotiate without revealing ',
   heroB: 'your limit',
   tagline:
-    'Deal price computed on encrypted numbers. The seller’s minimum and the buyer’s maximum are encrypted in their own browsers, compared by the contract under fully homomorphic encryption — and never revealed to anyone. Only the answer comes out: deal, and at what price.',
+    'Both sides seal their secret limit. Sepakat works out whether a deal exists and picks a fair price — without either side ever seeing the other’s number. Only the answer comes out: deal, and at what price.',
   step1t: 'Seller seals a minimum',
   step1p:
-    'The lowest acceptable price is encrypted in the seller’s browser and committed on-chain as ciphertext.',
+    'The lowest acceptable price is sealed in the seller’s browser and locked in — together with a public bond the seller posts as skin in the game.',
   step2t: 'Buyer seals a maximum',
   step2p:
-    'The buyer’s budget gets the same treatment, and that amount is escrowed in confidential testnet dollars. Neither side — nor anyone watching the chain — can read either number.',
+    'The buyer’s budget gets the same treatment, and that amount is locked safely until the result. Neither side — nor anyone watching — can read either number.',
   step3t: 'Only the deal is revealed',
   step3p:
-    'The contract compares the ciphertexts and picks a randomized price inside the overlap. Limits stay encrypted forever.',
+    'Sepakat compares the sealed numbers and picks a randomized price inside the overlap. Limits stay sealed forever.',
   simTitle: 'Try it — no wallet needed',
   simSub:
-    'Move both secret limits, then seal them. This is an in-browser simulation of the exact contract logic; the real flow encrypts both numbers on-chain with Zama FHE, so neither side ever sees the other’s limit.',
+    'Move both secret limits, then seal them. This quick simulation uses the exact same logic as the real thing — where both numbers stay sealed, so neither side ever sees the other’s limit.',
   simSeller: 'Seller’s secret minimum',
   simBuyer: 'Buyer’s secret maximum',
   simSeal: 'Seal both & resolve',
@@ -34,7 +34,7 @@ const en = {
   simSealedBuyer: 'Buyer limit: sealed 🔒',
   startTitle: 'Start a negotiation',
   startSub:
-    'You are the seller. Name the buyer’s wallet, share the link, and each of you commits one secret number. One shot — no haggling rounds, so nobody can binary-search the other’s limit.',
+    'You are the seller. Name the buyer’s wallet, set your bond, share the link, and each of you commits one secret number. One shot, and the same pair must wait 7 days after a negotiation closes — so nobody can binary-search the other’s limit across rounds.',
   startWhat: 'What is being negotiated?',
   startWhatPh: 'e.g. Used MacBook Pro 14, 2023',
   startBuyer: 'Buyer wallet address',
@@ -82,7 +82,7 @@ const en = {
   sellerWaiting: 'Waiting for secret minimum…',
   buyerWaiting: 'Waiting for secret maximum…',
   lockedNote:
-    'Stored on-chain as ciphertext. Nobody — not the other side, not us, not a validator — can read it.',
+    'Sealed and locked in. Nobody — not the other side, not us — can read it.',
   copyLink: 'Copy link for the other side',
   copied: 'Copied ✓',
   connectToResolve: 'Connect wallet to resolve',
@@ -95,11 +95,101 @@ const en = {
   cancelBtn: 'Cancel negotiation',
   cancelExpiredBtn: 'Cancel expired negotiation (refund buyer escrow)',
   revealResult: 'Reveal result',
-  decrypting: 'Decrypting the public result via the Zama relayer…',
+  decrypting: 'Revealing the public result…',
   noDealText:
     'The buyer’s maximum was below the seller’s minimum. Neither number was revealed — not even now.',
   resultNote:
     'The final price is a randomized point between the two secret limits (25–75% of the gap), computed on encrypted numbers. Because the split is random, neither side can work backwards to the other’s limit. Both limits stay encrypted forever — only this result was ever decryptable.',
+  startBond: 'Your seller bond (USD, public)',
+  startBondHint:
+    'Locked in escrow when you commit your minimum, returned on every honest outcome (deal, no-deal, expiry). You forfeit it to the buyer only if you cancel after the buyer has locked their escrow. The amount is public so the buyer can judge your skin in the game before committing.',
+  pairBusy:
+    'You already have an open negotiation with this buyer. One negotiation per pair at a time — finish or cancel that one first.',
+  pairCooldown:
+    'Anti-probing guard: you negotiated with this buyer recently, so this pair can negotiate again on {date}. The 7-day wait stops limit-probing across rounds.',
+  bondLabel: 'Seller bond',
+  bondPostedYes: '✓ Bond posted — the full amount is locked in escrow.',
+  bondPostedNo:
+    '✗ Bond NOT posted — the seller’s bond did not actually move. Do not commit your maximum against this negotiation.',
+  bondChecking: 'Checking on-chain whether the seller’s bond really posted…',
+  bondWaitingSeller:
+    'The seller commits first — secret minimum plus bond. You can commit your maximum once their bond is verified on-chain, so you never lock funds against a seller who posted nothing.',
+  cancelForfeit:
+    'Warning: the buyer has already locked their escrow. Cancelling now forfeits your ${bond} bond to the buyer, and their escrow is refunded in full.',
+
+  docTitle: 'Sepakat — Negotiate without revealing your limit',
+  langLabel: 'Language',
+  dealVerdict: 'DEAL',
+  noDealVerdict: 'NO DEAL',
+  expiryLabel: 'Expiry',
+  readOnlyNote:
+    'You are viewing read-only. Connect the seller or buyer wallet to seal a secret limit.',
+  minHint:
+    'The lowest you will accept. Sealed in your browser before anything is sent — the other side never sees it, even after the deal. One shot: once committed, it cannot be changed.',
+  maxHint:
+    'The most you will pay. Sealed in your browser before anything is sent — the other side never sees it, even after the deal. One shot: once committed, it cannot be changed.',
+  prepTitle: 'Before you commit: locking funds safely',
+  prepSeller:
+    'Your ${bond} bond is locked safely when you commit your minimum. It returns to you on deal, no-deal, or expiry — you forfeit it to the buyer only if you cancel after the buyer has locked their funds.',
+  prepBuyer:
+    'Your maximum is locked safely when you commit, so the seller knows the money is real. On deal, the seller is paid the final price and you are refunded the rest; on no-deal you are refunded in full.',
+  prepUses:
+    'This uses testnet mock dollars with no real value. Four wallet confirmations run first, in order — if any fails, nothing is committed:',
+  prepMintSeller: 'Mint ${bond} of mock dollars to your wallet',
+  prepMintBuyer: 'Mint {amount} of mock dollars to your wallet',
+  prepApprove: 'Approve the confidential wrapper to pull them',
+  prepWrap: 'Wrap them into confidential mock dollars (balance stays sealed)',
+  prepOperatorSeller: 'Authorize Sepakat to pull the bond at commit',
+  prepOperatorBuyer: 'Authorize Sepakat to pull the locked funds at commit',
+  prepConfirm: ' — confirm in wallet…',
+  prepWarn:
+    '⚠ One honest warning: the authorization in step 4 is all-or-nothing while it lasts, because this token type has no amount allowance. It is time-bounded to 1 hour and then expires on its own; Sepakat only ever pulls the amount you commit, at commit time. This is testnet mock money, but understand the trust assumption before confirming.',
+  sealingBusy:
+    'Sealing your limit — it never leaves your browser in plain form.',
+  sealingHint:
+    'First time can take a while (sealing material downloads once, then it is cached in this browser).',
+  lastSeal: 'Last sealing took {secs}s in this browser.',
+  preparing: 'Preparing — confirm each step…',
+  encryptingBtn: 'Sealing…',
+  confirmWallet: 'Confirm in wallet…',
+  cancelling: 'Cancelling…',
+  limitIn:
+    'Your limit is in. Share the link above — once the other side commits, anyone can resolve and only the deal price is revealed.',
+  bothIn:
+    'Both limits are sealed. Resolving works out the deal on the sealed numbers and reveals only deal / no-deal and the final price.',
+  expiredText:
+    'This negotiation has expired unresolved, so it can no longer be committed to or resolved. Anyone can cancel it now — cancelling refunds the buyer’s locked funds and returns the seller’s bond in full. Until someone cancels, the funds stay locked.',
+  cancelExpiredHint:
+    'After expiry anyone can cancel; the buyer gets their funds back in full and the seller’s bond returns.',
+  cancelHint:
+    'Cancelling before the buyer commits returns your bond in full. After expiry, anyone can cancel.',
+  connectToCancel: 'Connect wallet to cancel & refund',
+  txTitle: 'Your transactions (BSC testnet)',
+  createdNote:
+    'created — {link}. Now commit your secret minimum and bond above, then send the link to the buyer.',
+  viewTx: 'view transaction',
+  why1t: 'Sealed before sending.',
+  why1p:
+    'Your limit is sealed in your browser, bound to this negotiation and your wallet. The plain number never leaves your device. (Under the hood: Zama FHE encryption.)',
+  why2t: 'Computed while sealed.',
+  why2p:
+    'Sepakat compares the sealed numbers — is the buyer’s maximum at least the seller’s minimum? — and computes the price without ever unsealing either limit. Nobody is granted the right to unseal them, ever.',
+  why3t: 'Randomized split, not midpoint.',
+  why3p:
+    'The price lands at a secret random point between 25% and 75% of the overlap, so neither side can back-compute the other’s limit from the result.',
+  why4t: 'One shot.',
+  why4p:
+    'Each side commits once and the negotiation resolves once — repeated rounds would let a party probe the other’s limit, so Sepakat does not allow them.',
+  why5t: 'Anti-probing pair guard.',
+  why5p:
+    'The same seller–buyer pair can run only one negotiation at a time, then must wait 7 days after it closes. Probing a limit across rounds becomes slow and publicly visible. (Honest limit: fresh sybil wallets are fresh pairs — the guard raises the cost, it does not make probing impossible.)',
+  why6t: 'Seller bond.',
+  why6p:
+    'The seller locks a public bond with their minimum, before the buyer locks anything. It returns on every honest outcome and is forfeited to the buyer only if the seller cancels after the buyer has locked their funds.',
+  footerBuilt:
+    'Built on BNB Chain testnet with Zama Protocol FHE. Contract:',
+  footerTestnet:
+    'Testnet only — locked funds use mock dollars with no real value; no real funds ever move.',
 };
 
 export type Strings = typeof en;
@@ -108,23 +198,23 @@ const id: Strings = {
   connectWallet: 'Hubungkan wallet',
   switchNetwork: 'Pindah ke BSC testnet',
   noWallet:
-    'Wallet tidak terdeteksi. Kamu tetap bisa coba simulator di bawah dan membuka link negosiasi mana pun; untuk mengunci batas harga, kamu butuh MetaMask (atau sejenisnya) di BSC testnet dengan sedikit tBNB untuk gas.',
+    'Cuma lihat-lihat? Tidak perlu wallet — coba simulator di bawah, atau buka link negosiasi mana pun untuk menonton. Wallet hanya dibutuhkan saat kamu mau menyegel batas hargamu sendiri.',
   heroA: 'Nego tanpa membuka ',
   heroB: 'batas hargamu',
   tagline:
-    'Harga deal dihitung dari angka terenkripsi. Harga terendah penjual dan budget tertinggi pembeli dienkripsi di browser masing-masing, dibandingkan kontrak dengan enkripsi homomorfik penuh — dan tidak pernah dibuka ke siapa pun. Yang keluar cuma jawabannya: deal, dan di harga berapa.',
+    'Kedua pihak menyegel batas rahasia masing-masing. Sepakat menentukan apakah deal ada dan memilih harga yang adil — tanpa ada pihak yang melihat angka lawannya. Yang keluar cuma jawabannya: deal, dan di harga berapa.',
   step1t: 'Penjual menyegel harga terendah',
   step1p:
-    'Harga terendah yang masih diterima dienkripsi di browser penjual dan dikunci on-chain sebagai ciphertext.',
+    'Harga terendah yang masih diterima disegel di browser penjual dan dikunci — bersama jaminan publik yang dipasang penjual sebagai bukti keseriusan.',
   step2t: 'Pembeli menyegel budget tertinggi',
   step2p:
-    'Budget pembeli diperlakukan sama, dan jumlah itu dikunci di escrow dollar testnet rahasia. Tidak ada pihak — termasuk yang memantau chain — yang bisa membaca kedua angka itu.',
+    'Budget pembeli diperlakukan sama, dan jumlah itu dikunci dengan aman sampai hasil keluar. Tidak ada pihak — termasuk yang memantau — yang bisa membaca kedua angka itu.',
   step3t: 'Cuma hasil deal yang dibuka',
   step3p:
-    'Kontrak membandingkan ciphertext dan memilih harga acak di dalam irisan keduanya. Batas harga tetap terenkripsi selamanya.',
+    'Sepakat membandingkan angka yang tersegel dan memilih harga acak di dalam irisan keduanya. Batas harga tetap tersegel selamanya.',
   simTitle: 'Coba dulu — tanpa wallet',
   simSub:
-    'Geser kedua batas rahasia, lalu segel. Ini simulasi di browser dari logika kontrak yang persis sama; alur aslinya mengenkripsi kedua angka on-chain dengan Zama FHE, jadi tidak ada pihak yang melihat batas lawannya.',
+    'Geser kedua batas rahasia, lalu segel. Simulasi cepat ini memakai logika yang persis sama dengan aslinya — di mana kedua angka tetap tersegel, jadi tidak ada pihak yang melihat batas lawannya.',
   simSeller: 'Harga terendah rahasia penjual',
   simBuyer: 'Budget tertinggi rahasia pembeli',
   simSeal: 'Segel keduanya & putuskan',
@@ -138,7 +228,7 @@ const id: Strings = {
   simSealedBuyer: 'Batas pembeli: tersegel 🔒',
   startTitle: 'Mulai negosiasi',
   startSub:
-    'Kamu penjualnya. Isi wallet pembeli, bagikan link-nya, dan masing-masing mengunci satu angka rahasia. Sekali tembak — tidak ada ronde tawar-menawar, jadi tidak ada yang bisa menebak batas lawan lewat percobaan berulang.',
+    'Kamu penjualnya. Isi wallet pembeli, tentukan jaminanmu, bagikan link-nya, dan masing-masing mengunci satu angka rahasia. Sekali tembak, dan pasangan yang sama harus menunggu 7 hari setelah negosiasi selesai — jadi tidak ada yang bisa menebak batas lawan lewat ronde berulang.',
   startWhat: 'Apa yang dinegosiasikan?',
   startWhatPh: 'mis. MacBook Pro 14 bekas, 2023',
   startBuyer: 'Alamat wallet pembeli',
@@ -185,7 +275,7 @@ const id: Strings = {
   sellerWaiting: 'Menunggu harga terendah rahasia…',
   buyerWaiting: 'Menunggu budget tertinggi rahasia…',
   lockedNote:
-    'Tersimpan on-chain sebagai ciphertext. Tidak ada yang bisa membacanya — bukan pihak lawan, bukan kami, bukan validator.',
+    'Tersegel dan terkunci. Tidak ada yang bisa membacanya — bukan pihak lawan, bukan kami.',
   copyLink: 'Salin link untuk pihak lawan',
   copied: 'Tersalin ✓',
   connectToResolve: 'Hubungkan wallet untuk memutuskan',
@@ -198,11 +288,101 @@ const id: Strings = {
   cancelBtn: 'Batalkan negosiasi',
   cancelExpiredBtn: 'Batalkan negosiasi kedaluwarsa (kembalikan escrow pembeli)',
   revealResult: 'Buka hasil',
-  decrypting: 'Mendekripsi hasil publik lewat relayer Zama…',
+  decrypting: 'Membuka hasil publik…',
   noDealText:
     'Budget tertinggi pembeli di bawah harga terendah penjual. Kedua angka tidak dibuka — bahkan sekarang pun tidak.',
   resultNote:
     'Harga finalnya titik acak antara kedua batas rahasia (25–75% dari selisih), dihitung dari angka terenkripsi. Karena split-nya acak, tidak ada pihak yang bisa menghitung balik batas lawannya. Kedua batas tetap terenkripsi selamanya — cuma hasil ini yang pernah bisa didekripsi.',
+  startBond: 'Jaminan penjualmu (USD, publik)',
+  startBondHint:
+    'Dikunci di escrow saat kamu mengunci harga terendahmu, dan kembali pada setiap hasil yang jujur (deal, tidak deal, kedaluwarsa). Jaminan hangus ke pembeli hanya jika kamu membatalkan setelah pembeli mengunci escrow-nya. Jumlahnya publik supaya pembeli bisa menilai keseriusanmu sebelum ikut mengunci dana.',
+  pairBusy:
+    'Kamu sudah punya negosiasi terbuka dengan pembeli ini. Satu negosiasi per pasangan dalam satu waktu — selesaikan atau batalkan yang itu dulu.',
+  pairCooldown:
+    'Penjaga anti-pancingan: kamu baru saja bernegosiasi dengan pembeli ini, jadi pasangan ini bisa bernegosiasi lagi pada {date}. Jeda 7 hari menghentikan penebakan batas harga lewat ronde berulang.',
+  bondLabel: 'Jaminan penjual',
+  bondPostedYes: '✓ Jaminan terpasang — jumlah penuhnya terkunci di escrow.',
+  bondPostedNo:
+    '✗ Jaminan TIDAK terpasang — jaminan penjual sebenarnya tidak berpindah. Jangan kunci budget tertinggimu di negosiasi ini.',
+  bondChecking: 'Mengecek on-chain apakah jaminan penjual benar-benar terpasang…',
+  bondWaitingSeller:
+    'Penjual mengunci duluan — harga terendah rahasia plus jaminan. Kamu bisa mengunci budget tertinggimu setelah jaminannya terverifikasi on-chain, jadi kamu tidak pernah mengunci dana melawan penjual yang tidak memasang apa-apa.',
+  cancelForfeit:
+    'Peringatan: pembeli sudah mengunci escrow-nya. Membatalkan sekarang membuat jaminanmu sebesar ${bond} hangus ke pembeli, dan escrow mereka dikembalikan penuh.',
+
+  docTitle: 'Sepakat — Nego tanpa membuka batas hargamu',
+  langLabel: 'Bahasa',
+  dealVerdict: 'DEAL',
+  noDealVerdict: 'TIDAK DEAL',
+  expiryLabel: 'Kedaluwarsa',
+  readOnlyNote:
+    'Kamu melihat saja. Hubungkan wallet penjual atau pembeli untuk menyegel batas rahasia.',
+  minHint:
+    'Harga terendah yang masih kamu terima. Disegel di browser kamu sebelum apa pun terkirim — pihak lawan tidak pernah melihatnya, bahkan setelah deal. Sekali tembak: setelah dikunci, tidak bisa diubah.',
+  maxHint:
+    'Budget tertinggi yang mau kamu bayar. Disegel di browser kamu sebelum apa pun terkirim — pihak lawan tidak pernah melihatnya, bahkan setelah deal. Sekali tembak: setelah dikunci, tidak bisa diubah.',
+  prepTitle: 'Sebelum mengunci: mengunci dana dengan aman',
+  prepSeller:
+    'Jaminanmu sebesar ${bond} dikunci dengan aman saat kamu mengunci harga terendahmu. Jaminan kembali padamu saat deal, tidak deal, atau kedaluwarsa — hangus ke pembeli hanya jika kamu membatalkan setelah pembeli mengunci dananya.',
+  prepBuyer:
+    'Budget tertinggimu dikunci dengan aman saat kamu mengunci, jadi penjual tahu uangnya nyata. Saat deal, penjual dibayar harga final dan sisanya kembali padamu; saat tidak deal, semuanya kembali penuh.',
+  prepUses:
+    'Ini memakai dollar mock testnet tanpa nilai nyata. Empat konfirmasi wallet berjalan duluan, berurutan — kalau ada yang gagal, tidak ada yang terkunci:',
+  prepMintSeller: 'Cetak dollar mock sebesar ${bond} ke wallet kamu',
+  prepMintBuyer: 'Cetak dollar mock sebesar {amount} ke wallet kamu',
+  prepApprove: 'Setujui pembungkus rahasia untuk menariknya',
+  prepWrap: 'Bungkus menjadi dollar mock rahasia (saldo tetap tersegel)',
+  prepOperatorSeller: 'Izinkan Sepakat menarik jaminan saat penguncian',
+  prepOperatorBuyer: 'Izinkan Sepakat menarik dana terkunci saat penguncian',
+  prepConfirm: ' — konfirmasi di wallet…',
+  prepWarn:
+    '⚠ Satu peringatan jujur: izin di langkah 4 berlaku menyeluruh selama masa berlakunya, karena jenis token ini tidak punya batas jumlah. Izinnya dibatasi 1 jam lalu kedaluwarsa sendiri; Sepakat hanya menarik jumlah yang kamu kunci, pada saat penguncian. Ini uang mock testnet, tapi pahami asumsi kepercayaannya sebelum konfirmasi.',
+  sealingBusy:
+    'Menyegel batasmu — angka aslinya tidak pernah keluar dari browser kamu.',
+  sealingHint:
+    'Pertama kali bisa agak lama (bahan penyegelan diunduh sekali, lalu tersimpan di browser ini).',
+  lastSeal: 'Penyegelan terakhir butuh {secs} detik di browser ini.',
+  preparing: 'Menyiapkan — konfirmasi setiap langkah…',
+  encryptingBtn: 'Menyegel…',
+  confirmWallet: 'Konfirmasi di wallet…',
+  cancelling: 'Membatalkan…',
+  limitIn:
+    'Batasmu sudah masuk. Bagikan link di atas — setelah pihak lawan mengunci, siapa pun bisa memutuskan dan yang dibuka cuma harga deal-nya.',
+  bothIn:
+    'Kedua batas sudah tersegel. Memutuskan akan menghitung deal dari angka yang tersegel dan membuka cuma hasil deal / tidak deal dan harga finalnya.',
+  expiredText:
+    'Negosiasi ini kedaluwarsa tanpa keputusan, jadi tidak bisa lagi dikunci atau diputuskan. Siapa pun bisa membatalkannya sekarang — pembatalan mengembalikan dana terkunci pembeli dan jaminan penjual secara penuh. Sampai ada yang membatalkan, dananya tetap terkunci.',
+  cancelExpiredHint:
+    'Setelah kedaluwarsa siapa pun bisa membatalkan; pembeli menerima dananya kembali penuh dan jaminan penjual kembali.',
+  cancelHint:
+    'Membatalkan sebelum pembeli mengunci akan mengembalikan jaminanmu penuh. Setelah kedaluwarsa, siapa pun bisa membatalkan.',
+  connectToCancel: 'Hubungkan wallet untuk membatalkan & mengembalikan dana',
+  txTitle: 'Transaksimu (BSC testnet)',
+  createdNote:
+    'dibuat — {link}. Sekarang kunci harga terendah rahasia dan jaminanmu di atas, lalu kirim link-nya ke pembeli.',
+  viewTx: 'lihat transaksi',
+  why1t: 'Disegel sebelum terkirim.',
+  why1p:
+    'Batasmu disegel di browser kamu, terikat ke negosiasi ini dan wallet kamu. Angka aslinya tidak pernah keluar dari perangkatmu. (Di balik layar: enkripsi Zama FHE.)',
+  why2t: 'Dihitung dalam keadaan tersegel.',
+  why2p:
+    'Sepakat membandingkan angka yang tersegel — apakah budget tertinggi pembeli mencapai harga terendah penjual? — dan menghitung harganya tanpa pernah membuka kedua batas itu. Tidak ada yang diberi hak membukanya, selamanya.',
+  why3t: 'Split acak, bukan titik tengah.',
+  why3p:
+    'Harganya mendarat di titik acak rahasia antara 25% dan 75% dari irisan, jadi tidak ada pihak yang bisa menghitung balik batas lawannya dari hasil.',
+  why4t: 'Sekali tembak.',
+  why4p:
+    'Setiap pihak mengunci sekali dan negosiasi diputuskan sekali — ronde berulang akan membiarkan satu pihak menebak batas lawannya, jadi Sepakat tidak mengizinkannya.',
+  why5t: 'Penjaga anti-pancingan pasangan.',
+  why5p:
+    'Pasangan penjual–pembeli yang sama hanya bisa menjalankan satu negosiasi dalam satu waktu, lalu harus menunggu 7 hari setelah selesai. Menebak batas lewat ronde berulang jadi lambat dan terlihat publik. (Batas jujurnya: wallet sybil baru adalah pasangan baru — penjaga ini menaikkan biayanya, bukan membuat penebakan mustahil.)',
+  why6t: 'Jaminan penjual.',
+  why6p:
+    'Penjual mengunci jaminan publik bersama harga terendahnya, sebelum pembeli mengunci apa pun. Jaminan kembali pada setiap hasil yang jujur dan hangus ke pembeli hanya jika penjual membatalkan setelah pembeli mengunci dananya.',
+  footerBuilt:
+    'Dibangun di BNB Chain testnet dengan Zama Protocol FHE. Kontrak:',
+  footerTestnet:
+    'Khusus testnet — dana terkunci memakai dollar mock tanpa nilai nyata; tidak ada dana asli yang bergerak.',
 };
 
 export const STRINGS: Record<Lang, Strings> = { en, id };

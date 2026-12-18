@@ -7,7 +7,8 @@ Final price is a randomized split point in the 25–75% band between the
 limits (encrypted randomness), **not** the midpoint — neither side can
 back-compute the other's limit from the revealed price.
 
-- Contract: `0xbce31944fa0b262fbc70eb7deba21b6dfe48b8d6` (see DEPLOYMENTS.md)
+- Contract V2: `0x0a967a6edaadaab12e612290b2b2d9c0f9b20c16` (see DEPLOYMENTS.md;
+  V1 `0xbce31944fa0b262fbc70eb7deba21b6dfe48b8d6` historical)
 - ABI: `abi/Sepakat.json`
 - Settlement token cUSDCMock: `0xbD875FBC6048461f703691793049Da082CeF9e78` (6 decimals)
 - Prices: `euint64` micro-USD (6 decimals). $100 = `100_000000`.
@@ -18,7 +19,8 @@ back-compute the other's limit from the revealed price.
 
 ```solidity
 constructor(address token_)  // ERC-7984 token; address(0) = escrow disabled
-createNegotiation(address buyer, string calldata title, uint64 expiry) returns (uint256 id) // seller = msg.sender
+createNegotiation(address buyer, string calldata title, uint64 expiry, uint64 sellerBond) returns (uint256 id) // seller = msg.sender, bond public micro-USD
+pairStatus(address seller, address buyer) returns (bool active, uint64 cooldownUntil) // anti-probing guard
 commitSellerMin(uint256 id, externalEuint64 encMin, bytes calldata inputProof)
 commitBuyerMax(uint256 id, externalEuint64 encMax, bytes calldata inputProof)
 resolve(uint256 id)
@@ -30,13 +32,22 @@ negotiationCount() returns (uint256)
 ```
 
 Events: `NegotiationCreated(id, seller, buyer, title, expiry)`,
-`SellerCommitted(id)`, `BuyerCommitted(id)`, `Resolved(id)`, `Cancelled(id)`
+`SellerCommitted(id)`, `BuyerCommitted(id)`, `Resolved(id)`, `Cancelled(id)`,
+`BondSlashed(id, seller, buyer, bond)`, `PairCooldownStarted(seller, buyer, cooldownUntil)`
 (id/seller/buyer indexed on creation, id indexed on the rest).
 
 Rules enforced on-chain:
 
 - One-shot: each side commits at most once; resolve runs at most once.
   (Repeated rounds would let a party binary-search the other's limit.)
+- Pair guard: one open negotiation per ordered (seller, buyer) pair, then
+  a 7-day cooldown after close (`PairBusy` / `PairCooldown` reverts).
+  Sybil wallets bypass it — cost/visibility raised, not impossible.
+- Seller commits first (minimum + bond escrow); buyer commit reverts
+  `SellerNotCommitted` before that. Buyer/UI must decrypt the public
+  `bondPosted` flag and refuse to commit if false.
+- Bond returns on deal/no-deal/expiry/cancel-before-buyer-commit;
+  seller cancel after buyer commit slashes it to the buyer.
 - Only the named seller/buyer can commit their side.
 - Commits and resolve must happen before `expiry`.
 - Cancel: seller may cancel only **before** the buyer commits; after
